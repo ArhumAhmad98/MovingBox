@@ -330,7 +330,20 @@ input[type="text"]:focus, input[type="number"]:focus {
   color: var(--text);
 }
 .quantity-stepper .step-btn:hover { background: var(--bg); }
-.quantity-stepper input { flex: 1; text-align: center; }
+.quantity-stepper input {
+  flex: 1;
+  text-align: center;
+  -webkit-appearance: none;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+/* Hide the native up/down spinner arrows on the quantity field; the
+   left/right step buttons (− / +) remain as the only controls. */
+.quantity-stepper input::-webkit-outer-spin-button,
+.quantity-stepper input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
 
 /* Read-only total value display */
 
