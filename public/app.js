@@ -153,9 +153,7 @@ function renderHome(root) {
     ),
     el('div', { class: 'header-center' }, renderSearchBar()),
     el('div', { class: 'header-right' },
-      el('div', { class: 'view-toggle' },
-        el('button', { class: mode === 'tiles' ? 'active' : '', onclick: () => setViewMode('tiles') }, 'Tiles'),
-        el('button', { class: mode === 'list' ? 'active' : '', onclick: () => setViewMode('list') }, 'List')),
+      renderViewToggle(),
       el('button', { class: 'btn btn-primary', onclick: () => navigate({ name: 'newBox' }) }, '+ New Box'),
       renderMoveControls(),
       renderThemeToggle()),
@@ -215,6 +213,14 @@ async function setViewMode(mode) {
     showToast(err.message, true);
   }
   render();
+}
+
+// Shared Tiles/List toggle used by the home, category, and box screens.
+function renderViewToggle() {
+  const mode = data.settings.viewMode;
+  return el('div', { class: 'view-toggle' },
+    el('button', { class: mode === 'tiles' ? 'active' : '', onclick: () => setViewMode('tiles') }, 'Tiles'),
+    el('button', { class: mode === 'list' ? 'active' : '', onclick: () => setViewMode('list') }, 'List'));
 }
 
 // ---------- Search bar (centre of the navbar) ----------
@@ -437,9 +443,13 @@ async function saveBox(boxId, numberInput, descInput, errorEl) {
 }
 
 function renderItemsSection(box) {
+  const mode = data.settings.viewMode;
   const section = el('section', { class: 'items-section' },
     el('div', { class: 'section-header' },
-      el('span', { class: 'section-title' }, `Items (${box.items.length})`),
+      el('div', { class: 'section-title-group' },
+        el('span', { class: 'section-title' }, `Items (${box.items.length})`),
+        renderViewToggle(),
+      ),
       el('span', { style: 'font-size:14px;color:var(--text-muted)' }, `Total: ${fmtCad(boxTotal(box))}`),
     ),
   );
@@ -447,6 +457,10 @@ function renderItemsSection(box) {
   if (box.items.length === 0) {
     section.append(el('div', { class: 'empty-state' },
       'No items in this box yet.', el('br'), 'Click “Add Item” to add some.'));
+  } else if (mode === 'tiles') {
+    const grid = el('div', { class: 'box-grid' });
+    for (const item of box.items) grid.append(renderItemTile(box, item));
+    section.append(grid);
   } else {
     const list = el('div', { class: 'item-list' });
     for (const item of box.items) list.append(renderItemRow(box, item));
@@ -465,6 +479,21 @@ function renderItemRow(box, item) {
     el('div', { class: 'item-value' }, fmtCad(itemTotal(item)), el('span', { class: 'item-per-unit' }, `× ${fmtCad(item.perItemValue)}`)),
     el('div', { class: 'item-actions' },
       el('button', { class: 'btn btn-danger', title: 'Delete item', onclick: (e) => { e.stopPropagation(); deleteItem(box.id, item.id); } }, 'Delete'),
+    ),
+  );
+}
+
+// Item tile for the box screen's items section. Mirrors the category tiles,
+// but shows the item's category instead of its box (the box is already known
+// here). Falls back to the description when an item has no category.
+function renderItemTile(box, item) {
+  return el('div', { class: 'item-tile', onclick: () => navigate({ name: 'item', boxId: box.id, itemId: item.id }) },
+    el('button', { class: 'box-delete-btn', title: 'Delete item', onclick: (e) => { e.stopPropagation(); deleteItem(box.id, item.id); } }, '🗑️'),
+    el('div', { class: 'item-tile-name' }, item.name),
+    el('div', { class: 'tile-description' }, item.category || item.description || ''),
+    el('div', { class: 'tile-footer' },
+      el('span', {}, `Qty ${item.quantity}`),
+      el('span', { class: 'tile-total' }, fmtCad(itemTotal(item))),
     ),
   );
 }
@@ -564,9 +593,7 @@ function renderCategory(root) {
 
   const header = renderHeader({
     title: `Category: ${category}`,
-    right: el('div', { class: 'view-toggle' },
-      el('button', { class: mode === 'tiles' ? 'active' : '', onclick: () => setViewMode('tiles') }, 'Tiles'),
-      el('button', { class: mode === 'list' ? 'active' : '', onclick: () => setViewMode('list') }, 'List')),
+    right: renderViewToggle(),
   });
 
   const main = el('main', { class: 'main' });

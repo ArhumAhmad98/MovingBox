@@ -538,6 +538,7 @@ input[type="text"]:focus, input[type="number"]:focus {
   gap: 10px;
   margin-bottom: 12px;
 }
+.section-title-group { display: flex; align-items: center; gap: 12px; }
 .section-title { font-size: 16px; font-weight: 700; }
 
 .item-list { display: flex; flex-direction: column; gap: 10px; }
@@ -566,6 +567,33 @@ input[type="text"]:focus, input[type="number"]:focus {
 .item-per-unit { display: block; font-size: 12px; color: var(--text-muted); font-weight: 400; }
 
 .item-actions { display: flex; align-items: center; gap: 6px; }
+
+/* Item tiles (on box screen) — same look as the category/box tiles. */
+.item-tile {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.item-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.10);
+}
+.item-tile-name {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 36px; /* keep clear of the delete button */
+}
+.item-tile .tile-description { padding-right: 36px; }
+.item-tile .box-delete-btn { position: absolute; top: 12px; right: 12px; }
 
 /* ---------------- Item detail screen ---------------- */
 
