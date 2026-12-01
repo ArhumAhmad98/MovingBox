@@ -10,6 +10,7 @@ A local web app to track what's in each of your moving boxes.
 - **Navigation** — back arrow and home button on every sub-screen
 - **Delete** — boxes and items can be deleted (with confirmation)
 - **Dark mode** — toggle in the header; preference is saved with your data
+- **Save / load moves** — export all boxes and items to a JSON file, or import one back (merge or replace); handy for moving data between machines or app versions
 - **File-based storage** — everything lives in `data.json` next to this folder
 
 ## Requirements
@@ -61,6 +62,45 @@ Your data travels with the folder — nothing is stored in the browser.
 ```
 
 Total values are always derived as `quantity × per-item-value` and are not stored separately.
+
+## Save / load moves
+
+The navbar has two icons for this:
+
+- **💾 Save move** — exports every box and item to a JSON file (e.g. `movingbox-move-2026-12-01_15-30-00.json`).
+- **📥 Load move** — opens the file picker; after validating the file you can either **merge** the move into your current boxes or **replace** all current boxes with it. When merging, you choose how box numbers are handled:
+  - *Keep same numbers* (default) — duplicates allowed
+  - *Imported boxes first* — imported boxes keep their numbers; existing boxes get renumbered to start after the highest imported number
+  - *Existing boxes first* — existing boxes keep their numbers; imported boxes get renumbered to start after the highest existing number
+
+This is useful for portability: copy a saved move file to another machine (or a fresh install, e.g. when upgrading to a new Electron build) and load it back in. The import works against any running instance of this app — no server changes needed.
+
+### Move file format
+
+```json
+{
+  "format": "movingbox-move",
+  "version": 1,
+  "exportedAt": "2026-12-01T15:30:00.000Z",
+  "boxes": [
+    {
+      "number": 1,
+      "description": "Kitchen",
+      "items": [
+        {
+          "name": "Mug",
+          "quantity": 3,
+          "perItemValue": 5.00,
+          "description": "",
+          "asin": ""
+        }
+      ]
+    }
+  ]
+}
+```
+
+A plain `data.json` file is also accepted on import (extra fields like `id` and `settings` are ignored).
 
 ## API (for future extensions)
 
