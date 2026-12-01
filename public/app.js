@@ -509,6 +509,23 @@ function renderItem(root) {
 
   const main = el('main', { class: 'main' });
 
+  // Context chips: click the box to jump to that box's screen, or the
+  // category to jump to its screen (only shown when the item has one).
+  const contextRow = el('div', { class: 'item-context' },
+    el('button', {
+      class: 'context-chip',
+      title: `View Box ${box.number}`,
+      onclick: () => navigate({ name: 'box', boxId: box.id }),
+    }, '📦', el('span', { class: 'context-chip-label' }, `Box ${box.number}${box.description ? ' — ' + box.description : ''}`)),
+    item.category
+      ? el('button', {
+          class: 'context-chip',
+          title: `View “${item.category}” category`,
+          onclick: () => navigate({ name: 'category', categoryId: item.category }),
+        }, '🏷️', el('span', { class: 'context-chip-label' }, item.category))
+      : null,
+  );
+
   const nameInput = el('input', { type: 'text', value: item.name });
   const categoryField = el('div', { class: 'form-field' }, el('label', {}, 'Category'));
   const categoryInput = renderCategoryField(categoryField, item.category);
@@ -523,6 +540,7 @@ function renderItem(root) {
 
   main.append(el('section', { class: 'item-card' },
     el('h2', { class: 'card-title' }, 'Edit Item'),
+    contextRow,
     el('div', { class: 'item-detail-grid' },
       el('div', { class: 'form-field' }, el('label', {}, 'Name *'), nameInput),
       categoryField,

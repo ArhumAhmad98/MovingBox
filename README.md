@@ -8,7 +8,7 @@ A local web app to track what's in each of your moving boxes.
 - **Items** — name, optional category (live-search dropdown of existing categories), quantity (with − / + buttons and typing), per-item value (CAD), auto-calculated total value, optional description and Amazon ASIN
 - **Categories** — group items under a category; the search bar lists matching items and categories in separate sections, and clicking a category opens a page showing all its items with their boxes (tiles or list view)
 - **View modes** — tiles or list on the home screen (boxes), box detail screen (items), and category page; preference is saved
-- **Navigation** — back arrow and home button on every sub-screen
+- **Navigation** — back arrow and home button on every sub-screen; the item edit screen also shows clickable chips for the item's box and category, jumping straight to their screens
 - **Delete** — boxes and items can be deleted (with confirmation)
 - **Dark mode** — toggle in the header; preference is saved with your data
 - **Save / load moves** — export all boxes and items to a JSON file, or import one back (merge or replace); handy for moving data between machines or app versions
