@@ -49,6 +49,28 @@ function getItem(boxId, itemId) {
   const box = getBox(boxId);
   return box ? box.items.find((i) => i.id === itemId) : null;
 }
+
+// Categories are derived from the items that use them (no separate entity),
+// so a category only exists while at least one item references it.
+function getCategories() {
+  const names = new Set();
+  for (const box of data.boxes) {
+    for (const item of box.items) {
+      if (item.category) names.add(item.category);
+    }
+  }
+  return [...names].sort((a, b) => a.localeCompare(b));
+}
+
+function categoryItemCount(name) {
+  let count = 0;
+  for (const box of data.boxes) {
+    for (const item of box.items) {
+      if (item.category === name) count++;
+    }
+  }
+  return count;
+}
 function itemTotal(item) {
   return Math.round(item.quantity * item.perItemValue * 100) / 100;
 }
@@ -62,8 +84,10 @@ function fmtCad(value) { return CAD_FORMAT.format(Number(value) || 0); }
 // ---------- Navigation ----------
 
 function sameView(a, b) {
-  return a.name === b.name &&
-    (a.name === 'home' || (a.boxId === b.boxId && a.itemId === b.itemId));
+  if (a.name !== b.name) return false;
+  if (a.name === 'home') return true;
+  if (a.name === 'category') return a.categoryId === b.categoryId;
+  return a.boxId === b.boxId && a.itemId === b.itemId;
 }
 
 function navigate(next) {
@@ -199,12 +223,12 @@ function renderSearchBar() {
   const bar = el('div', { class: 'search-bar' });
   const iconBtn = el('button', {
     class: 'icon-btn search-icon-btn',
-    title: 'Search items by name or ASIN',
+    title: 'Search items, categories, or ASIN',
     onclick: () => expandSearch(bar),
   }, '🔍');
   const input = el('input', {
     type: 'text',
-    placeholder: 'Search items or ASIN…',
+    placeholder: 'Search items, categories or ASIN…',
     autocomplete: 'off',
   });
   const clearBtn = el('button', {
@@ -286,20 +310,39 @@ function updateSearchResults(input, bar) {
     dropdown.classList.remove('visible');
     return;
   }
-  const results = searchItems(query);
+  const itemResults = searchItems(query);
+  const categoryResults = getCategories().filter((name) => name.toLowerCase().includes(query));
+
   dropdown.innerHTML = '';
-  if (results.length === 0) {
-    dropdown.append(el('div', { class: 'search-result-empty' }, 'No items found'));
+  if (itemResults.length === 0 && categoryResults.length === 0) {
+    dropdown.append(el('div', { class: 'search-result-empty' }, 'No results found'));
   } else {
-    for (const { box, item } of results) {
-      const row = el('div', {
-        class: 'search-result',
-        onclick: () => navigate({ name: 'item', boxId: box.id, itemId: item.id }),
-      },
-        el('div', { class: 'search-result-name' }, item.name),
-        el('div', { class: 'search-result-box' }, `Box ${box.number}${box.description ? ' — ' + box.description : ''}`),
-      );
-      dropdown.append(row);
+    if (itemResults.length > 0) {
+      dropdown.append(el('div', { class: 'search-result-section' }, 'Items'));
+      for (const { box, item } of itemResults) {
+        const row = el('div', {
+          class: 'search-result',
+          onclick: () => navigate({ name: 'item', boxId: box.id, itemId: item.id }),
+        },
+          el('div', { class: 'search-result-name' }, item.name),
+          el('div', { class: 'search-result-box' }, `Box ${box.number}${box.description ? ' — ' + box.description : ''}`),
+        );
+        dropdown.append(row);
+      }
+    }
+    if (categoryResults.length > 0) {
+      dropdown.append(el('div', { class: 'search-result-section' }, 'Categories'));
+      for (const name of categoryResults) {
+        const count = categoryItemCount(name);
+        const row = el('div', {
+          class: 'search-result',
+          onclick: () => navigate({ name: 'category', categoryId: name }),
+        },
+          el('div', { class: 'search-result-name' }, name),
+          el('div', { class: 'search-result-box' }, `${count} item${count === 1 ? '' : 's'}`),
+        );
+        dropdown.append(row);
+      }
     }
   }
   dropdown.classList.add('visible');
@@ -438,6 +481,8 @@ function renderItem(root) {
   const main = el('main', { class: 'main' });
 
   const nameInput = el('input', { type: 'text', value: item.name });
+  const categoryField = el('div', { class: 'form-field' }, el('label', {}, 'Category'));
+  const categoryInput = renderCategoryField(categoryField, item.category);
   const qtyInput = el('input', { type: 'number', min: '1', step: '1', value: String(item.quantity) });
   const valInput = el('input', { type: 'number', min: '0', step: '0.01', value: String(item.perItemValue) });
   const descInput = el('input', { type: 'text', placeholder: 'Description (optional)', value: item.description });
@@ -451,6 +496,7 @@ function renderItem(root) {
     el('h2', { class: 'card-title' }, 'Edit Item'),
     el('div', { class: 'item-detail-grid' },
       el('div', { class: 'form-field' }, el('label', {}, 'Name *'), nameInput),
+      categoryField,
       el('div', { class: 'form-field' }, el('label', {}, 'Quantity *'),
         el('div', { class: 'quantity-stepper' },
           el('button', { class: 'step-btn', title: 'Decrease quantity by 1', onclick: () => stepQty(-1) }, '−'),
@@ -464,7 +510,7 @@ function renderItem(root) {
     ),
     errorEl,
     el('div', { style: 'margin-top: 18px; display:flex; gap: 10px;' },
-      el('button', { class: 'btn btn-primary', onclick: () => saveItem(box.id, item.id, nameInput, qtyInput, valInput, descInput, asinInput, errorEl) }, 'Save item'),
+      el('button', { class: 'btn btn-primary', onclick: () => saveItem(box.id, item.id, nameInput, categoryInput, qtyInput, valInput, descInput, asinInput, errorEl) }, 'Save item'),
       el('button', { class: 'btn btn-danger', onclick: () => deleteItem(box.id, item.id) }, 'Delete item'),
     ),
   ));
@@ -472,8 +518,9 @@ function renderItem(root) {
   root.append(header, main);
 }
 
-async function saveItem(boxId, itemId, nameInput, qtyInput, valInput, descInput, asinInput, errorEl) {
+async function saveItem(boxId, itemId, nameInput, categoryInput, qtyInput, valInput, descInput, asinInput, errorEl) {
   const name = nameInput.value.trim();
+  const category = categoryInput.value.trim();
   const quantity = Number(qtyInput.value);
   const perItemValue = Number(valInput.value);
 
@@ -483,10 +530,11 @@ async function saveItem(boxId, itemId, nameInput, qtyInput, valInput, descInput,
 
   try {
     await api(`/api/boxes/${boxId}/items/${itemId}`, 'PUT', {
-      name, quantity, perItemValue, description: descInput.value.trim(), asin: asinInput.value.trim(),
+      name, category, quantity, perItemValue, description: descInput.value.trim(), asin: asinInput.value.trim(),
     });
     const item = getItem(boxId, itemId);
     item.name = name;
+    item.category = category;
     item.quantity = quantity;
     item.perItemValue = perItemValue;
     item.description = descInput.value.trim();
@@ -496,6 +544,69 @@ async function saveItem(boxId, itemId, nameInput, qtyInput, valInput, descInput,
   } catch (err) {
     setFieldError(errorEl, err.message);
   }
+}
+
+// ---------- Category screen ----------
+
+// Shows every item that belongs to a category, along with the box it is in.
+// Uses the same global tiles/list view mode as the home screen.
+function renderCategory(root) {
+  const category = view.categoryId;
+
+  const entries = [];
+  for (const box of data.boxes) {
+    for (const item of box.items) {
+      if (item.category === category) entries.push({ box, item });
+    }
+  }
+
+  const mode = data.settings.viewMode;
+
+  const header = renderHeader({
+    title: `Category: ${category}`,
+    right: el('div', { class: 'view-toggle' },
+      el('button', { class: mode === 'tiles' ? 'active' : '', onclick: () => setViewMode('tiles') }, 'Tiles'),
+      el('button', { class: mode === 'list' ? 'active' : '', onclick: () => setViewMode('list') }, 'List')),
+  });
+
+  const main = el('main', { class: 'main' });
+
+  if (entries.length === 0) {
+    main.append(el('div', { class: 'empty-state' },
+      el('div', { class: 'big' }, '📦'),
+      `No items in the “${category}” category.`));
+  } else if (mode === 'tiles') {
+    const grid = el('div', { class: 'box-grid' });
+    for (const entry of entries) grid.append(renderCategoryTile(entry));
+    main.append(grid);
+  } else {
+    const list = el('div', { class: 'box-list' });
+    for (const entry of entries) list.append(renderCategoryRow(entry));
+    main.append(list);
+  }
+
+  root.append(header, main);
+}
+
+function renderCategoryTile({ box, item }) {
+  return el('div', { class: 'category-tile', onclick: () => navigate({ name: 'item', boxId: box.id, itemId: item.id }) },
+    el('div', { class: 'category-tile-name' }, item.name),
+    el('div', { class: 'tile-description' }, `Box ${box.number}${box.description ? ' — ' + box.description : ''}`),
+    el('div', { class: 'tile-footer' },
+      el('span', {}, `Qty ${item.quantity}`),
+      el('span', { class: 'tile-total' }, fmtCad(itemTotal(item))),
+    ),
+  );
+}
+
+function renderCategoryRow({ box, item }) {
+  return el('div', { class: 'category-row', onclick: () => navigate({ name: 'item', boxId: box.id, itemId: item.id }) },
+    el('div', { class: 'row-main' },
+      el('div', { class: 'row-name' }, item.name),
+      el('div', { class: 'row-meta' }, `Box ${box.number}${box.description ? ' — ' + box.description : ''}`),
+    ),
+    el('div', { class: 'row-total' }, fmtCad(itemTotal(item))),
+  );
 }
 
 // ---------- New box screen ----------
@@ -548,6 +659,8 @@ function renderNewItem(root) {
   const main = el('main', { class: 'main' });
 
   const nameInput = el('input', { type: 'text', placeholder: 'Item name (required)' });
+  const categoryField = el('div', { class: 'form-field' }, el('label', {}, 'Category'));
+  const categoryInput = renderCategoryField(categoryField, '');
   const qtyInput = el('input', { type: 'number', min: '1', step: '1', value: '1' });
   const valInput = el('input', { type: 'number', min: '0', step: '0.01', value: '0' });
   const descInput = el('input', { type: 'text', placeholder: 'Description (optional)' });
@@ -561,6 +674,7 @@ function renderNewItem(root) {
     el('h2', { class: 'card-title' }, 'Create a new item'),
     el('div', { class: 'item-detail-grid' },
       el('div', { class: 'form-field' }, el('label', {}, 'Name *'), nameInput),
+      categoryField,
       el('div', { class: 'form-field' }, el('label', {}, 'Quantity *'),
         el('div', { class: 'quantity-stepper' },
           el('button', { class: 'step-btn', title: 'Decrease quantity by 1', onclick: () => stepQty(-1) }, '−'),
@@ -574,7 +688,7 @@ function renderNewItem(root) {
     ),
     errorEl,
     el('div', { style: 'margin-top: 18px; display:flex; gap: 10px;' },
-      el('button', { class: 'btn btn-primary', onclick: () => addItem(view.boxId, nameInput, qtyInput, valInput, descInput, asinInput, errorEl) }, 'Create item'),
+      el('button', { class: 'btn btn-primary', onclick: () => addItem(view.boxId, nameInput, categoryInput, qtyInput, valInput, descInput, asinInput, errorEl) }, 'Create item'),
       el('button', { class: 'btn btn-secondary', onclick: goBack }, 'Cancel'),
     ),
   ));
@@ -582,8 +696,9 @@ function renderNewItem(root) {
   root.append(header, main);
 }
 
-async function addItem(boxId, nameInput, qtyInput, valInput, descInput, asinInput, errorEl) {
+async function addItem(boxId, nameInput, categoryInput, qtyInput, valInput, descInput, asinInput, errorEl) {
   const name = nameInput.value.trim();
+  const category = categoryInput.value.trim();
   const quantity = Number(qtyInput.value);
   const perItemValue = Number(valInput.value);
 
@@ -593,7 +708,7 @@ async function addItem(boxId, nameInput, qtyInput, valInput, descInput, asinInpu
 
   try {
     const item = await api(`/api/boxes/${boxId}/items`, 'POST', {
-      name, quantity, perItemValue, description: descInput.value.trim(), asin: asinInput.value.trim(),
+      name, category, quantity, perItemValue, description: descInput.value.trim(), asin: asinInput.value.trim(),
     });
     const box = getBox(boxId);
     box.items.push(item);
@@ -605,6 +720,49 @@ async function addItem(boxId, nameInput, qtyInput, valInput, descInput, asinInpu
   } catch (err) {
     setFieldError(errorEl, err.message);
   }
+}
+
+// ---------- Category field (live search over existing categories) ----------
+
+// Returns the input element. The dropdown of matching category names is
+// rendered below it; picking a suggestion fills the input. Free text that
+// matches nothing is kept as-is and becomes a new category on save.
+function renderCategoryField(parentEl, initialValue) {
+  const input = el('input', { type: 'text', placeholder: 'Category (optional)', value: initialValue });
+  const dropdown = el('div', { class: 'category-dropdown' });
+  const field = el('div', { class: 'category-field' }, input, dropdown);
+  parentEl.append(field);
+
+  function renderSuggestions(query) {
+    dropdown.innerHTML = '';
+    if (query === '') {
+      dropdown.classList.remove('visible');
+      return;
+    }
+    const all = getCategories();
+    // query === null means "show everything" (field focused, empty value).
+    const matches = query === null ? all : all.filter((name) => name.toLowerCase().includes(query));
+    if (matches.length === 0) {
+      dropdown.append(el('div', { class: 'category-dropdown-empty' }, 'No matching categories'));
+    } else {
+      for (const name of matches) {
+        const row = el('div', {
+          class: 'category-suggestion',
+          onclick: () => { input.value = name; dropdown.classList.remove('visible'); },
+        }, name);
+        dropdown.append(row);
+      }
+    }
+    dropdown.classList.add('visible');
+  }
+
+  input.addEventListener('input', () => renderSuggestions(input.value.trim()));
+  // Only show the dropdown on focus when there are existing categories to suggest.
+  input.addEventListener('focus', () => {
+    if (getCategories().length > 0) renderSuggestions(input.value.trim() || null);
+  });
+
+  return input;
 }
 
 // ---------- Shared controls ----------
@@ -680,6 +838,7 @@ function buildMove() {
         perItemValue: item.perItemValue,
         description: item.description || '',
         asin: item.asin || '',
+        category: item.category || '',
       })),
     })),
   };
@@ -746,6 +905,9 @@ function validateMoveFile(parsed) {
       if (isNaN(perItemValue) || perItemValue < 0) {
         errors.push(`Box ${i + 1}, item ${j + 1}: "perItemValue" must be $0 or more.`);
       }
+      if (typeof item.category !== 'string') {
+        errors.push(`Box ${i + 1}, item ${j + 1}: "category" must be a string.`);
+      }
     }
   }
   return errors;
@@ -787,6 +949,7 @@ async function executeImport(move, mode, numberMode) {
         perItemValue: item.perItemValue,
         description: item.description,
         asin: item.asin,
+        category: item.category || '',
       });
     }
     imported.push(created);
@@ -919,6 +1082,7 @@ function render() {
   if (view.name === 'home') renderHome(app);
   else if (view.name === 'box') renderBox(app);
   else if (view.name === 'item') renderItem(app);
+  else if (view.name === 'category') renderCategory(app);
   else if (view.name === 'newBox') renderNewBox(app);
   else if (view.name === 'newItem') renderNewItem(app);
 }
@@ -936,6 +1100,15 @@ async function init() {
     const bar = document.querySelector('.search-bar');
     if (!bar || !bar.classList.contains('expanded')) return;
     if (!bar.contains(e.target)) collapseSearch(bar);
+  });
+
+  // Close the category input's suggestion dropdown when clicking outside it.
+  document.addEventListener('click', (e) => {
+    const dropdown = document.querySelector('.category-dropdown.visible');
+    if (!dropdown) return;
+    const field = dropdown.closest('.category-field');
+    if (field && field.contains(e.target)) return;
+    dropdown.classList.remove('visible');
   });
 
   applyTheme(data.settings.theme);

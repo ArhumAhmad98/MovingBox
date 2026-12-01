@@ -41,6 +41,7 @@ function normalize(data) {
       item.name = String(item.name ?? '');
       item.description = String(item.description ?? '');
       item.asin = String(item.asin ?? '');
+      item.category = String(item.category ?? '');
     }
   }
   if (!data.settings || typeof data.settings !== 'object') data.settings = {};
@@ -105,6 +106,7 @@ function validateItem(body) {
 
   const description = typeof body.description === 'string' ? body.description.trim() : '';
   const asin = typeof body.asin === 'string' ? body.asin.trim() : '';
+  const category = typeof body.category === 'string' ? body.category.trim() : '';
 
   return {
     errors,
@@ -113,6 +115,7 @@ function validateItem(body) {
     perItemValue: !isNaN(perItemValue) && perItemValue >= 0 ? perItemValue : null,
     description,
     asin,
+    category,
   };
 }
 
@@ -286,6 +289,7 @@ function handleApi(req, res) {
           perItemValue: v.perItemValue,
           description: v.description,
           asin: v.asin,
+          category: v.category,
         };
         box.items.push(item);
         saveData(data);
@@ -309,6 +313,7 @@ function handleApi(req, res) {
         item.perItemValue = v.perItemValue;
         item.description = v.description;
         item.asin = v.asin;
+        item.category = v.category;
         saveData(data);
         sendJson(res, 200, { ...item, totalValue: itemTotal(item) });
         return;
