@@ -1,0 +1,567 @@
+'use strict';
+
+/* ------------------------------------------------------------------ */
+/* MovingBox — client app (vanilla JS, no build step)                  */
+/* ------------------------------------------------------------------ */
+
+// ---------- State ----------
+
+let data = null; // { settings: { viewMode }, boxes: [...] }
+let view = { name: 'home' }; // {name:'box', boxId} | {name:'item', boxId, itemId} | {name:'newBox'} | {name:'newItem', boxId}
+const historyStack = [];
+
+// ---------- DOM helpers ----------
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key === 'class') node.className = value;
+    else if (key === 'onclick') node.addEventListener('click', value);
+    else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value);
+  }
+  for (const child of children.flat(Infinity)) {
+    if (child === null || child === undefined) continue;
+    node.append(child.nodeType ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+// ---------- API ----------
+
+async function api(path, method, body) {
+  const res = await fetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  let json = null;
+  try { json = await res.json(); } catch (e) { /* empty body */ }
+  if (!res.ok) throw new Error((json && json.error) || `Request failed (${res.status})`);
+  return json;
+}
+
+// ---------- Data helpers ----------
+
+function getBox(id) { return data.boxes.find((b) => b.id === id); }
+function getItem(boxId, itemId) {
+  const box = getBox(boxId);
+  return box ? box.items.find((i) => i.id === itemId) : null;
+}
+function itemTotal(item) {
+  return Math.round(item.quantity * item.perItemValue * 100) / 100;
+}
+function boxTotal(box) {
+  return Math.round(box.items.reduce((sum, i) => sum + itemTotal(i), 0) * 100) / 100;
+}
+
+const CAD_FORMAT = new Intl.NumberFormat('ca-CA', { style: 'currency', currency: 'CAD' });
+function fmtCad(value) { return CAD_FORMAT.format(Number(value) || 0); }
+
+// ---------- Navigation ----------
+
+function sameView(a, b) {
+  return a.name === b.name &&
+    (a.name === 'home' || (a.boxId === b.boxId && a.itemId === b.itemId));
+}
+
+function navigate(next) {
+  if (sameView(view, next)) return;
+  historyStack.push(view);
+  view = next;
+  render();
+}
+
+function goBack() {
+  const prev = historyStack.pop();
+  if (!prev) return;
+  view = prev;
+  render();
+}
+
+function goToHome() {
+  historyStack.length = 0;
+  view = { name: 'home' };
+  render();
+}
+
+// ---------- Toast ----------
+
+let toastTimer = null;
+function showToast(msg, isError = false) {
+  const existing = document.querySelector('.toast');
+  if (existing) existing.remove();
+  const t = el('div', { class: 'toast' + (isError ? ' error' : ''), onclick: () => t.remove() }, msg);
+  document.body.appendChild(t);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.remove(), 2500);
+}
+
+// ---------- Header ----------
+
+function renderHeader({ title, right }) {
+  return el('header', { class: 'site-header' },
+    el('div', { class: 'header-left' },
+      el('button', { class: 'home-btn', title: 'Go to home screen', onclick: goToHome }, '🏠 Home'),
+      historyStack.length > 0
+        ? el('button', { class: 'icon-btn', title: 'Back', onclick: goBack }, '←')
+        : null,
+    ),
+    el('div', { class: 'header-center' }, title),
+    el('div', { class: 'header-right' }, right || el('div'), renderThemeToggle()),
+  );
+}
+
+// ---------- Home screen ----------
+
+function renderHome(root) {
+  const mode = data.settings.viewMode;
+
+  const header = el('header', { class: 'site-header' },
+    el('div', { class: 'header-left' },
+      el('span', { style: 'font-size:17px;font-weight:700' }, '📦 MovingBox'),
+    ),
+    el('div', { class: 'header-right' },
+      el('div', { class: 'view-toggle' },
+        el('button', { class: mode === 'tiles' ? 'active' : '', onclick: () => setViewMode('tiles') }, 'Tiles'),
+        el('button', { class: mode === 'list' ? 'active' : '', onclick: () => setViewMode('list') }, 'List')),
+      el('button', { class: 'btn btn-primary', onclick: () => navigate({ name: 'newBox' }) }, '+ New Box'),
+    ),
+    // Direct child of the header so margin-left:auto (see CSS) pushes it to the right edge.
+    renderThemeToggle(),
+  );
+
+  const main = el('main', { class: 'main' });
+
+  if (data.boxes.length === 0) {
+    main.append(el('div', { class: 'empty-state' },
+      el('div', { class: 'big' }, '📦'),
+      'No boxes yet.',
+      el('br'),
+      'Click “New Box” to get started.'));
+  } else if (mode === 'tiles') {
+    const grid = el('div', { class: 'box-grid' });
+    for (const box of data.boxes) grid.append(renderBoxTile(box));
+    main.append(grid);
+  } else {
+    const list = el('div', { class: 'box-list' });
+    for (const box of data.boxes) list.append(renderBoxRow(box));
+    main.append(list);
+  }
+
+  root.append(header, main);
+}
+
+function renderBoxTile(box) {
+  return el('div', { class: 'box-tile', onclick: () => navigate({ name: 'box', boxId: box.id }) },
+    el('button', { class: 'box-delete-btn', title: 'Delete box', onclick: (e) => { e.stopPropagation(); deleteBox(box.id); } }, '🗑️'),
+    el('div', { class: 'tile-number' }, `Box ${box.number}`),
+    el('div', { class: 'tile-description' }, box.description || 'No description'),
+    el('div', { class: 'tile-footer' },
+      el('span', {}, `${box.items.length} item${box.items.length === 1 ? '' : 's'}`),
+      el('span', { class: 'tile-total' }, fmtCad(boxTotal(box))),
+    ),
+  );
+}
+
+function renderBoxRow(box) {
+  return el('div', { class: 'box-row', onclick: () => navigate({ name: 'box', boxId: box.id }) },
+    el('div', { class: 'row-number-badge' }, String(box.number)),
+    el('div', { class: 'row-main' },
+      el('div', { class: 'row-name' }, `Box ${box.number}`),
+      el('div', { class: 'row-meta' }, box.description || 'No description'),
+    ),
+    el('div', { class: 'row-total' }, fmtCad(boxTotal(box))),
+    el('button', { class: 'box-delete-btn', title: 'Delete box', onclick: (e) => { e.stopPropagation(); deleteBox(box.id); } }, '🗑️'),
+  );
+}
+
+async function setViewMode(mode) {
+  if (data.settings.viewMode === mode) return;
+  data.settings.viewMode = mode;
+  try {
+    await api('/api/settings', 'PUT', { viewMode: mode });
+  } catch (err) {
+    showToast(err.message, true);
+  }
+  render();
+}
+
+// ---------- Theme ----------
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem('movingbox-theme', theme); } catch (e) { /* storage unavailable */ }
+}
+
+function renderThemeToggle() {
+  const dark = data.settings.theme === 'dark';
+  return el('button', {
+    class: 'icon-btn theme-toggle',
+    title: dark ? 'Switch to light mode' : 'Switch to dark mode',
+    // Read the current state at click time so the button never goes stale.
+    onclick: () => setTheme(data.settings.theme === 'dark' ? 'light' : 'dark'),
+  }, dark ? '☀️' : '🌙');
+}
+
+async function setTheme(theme) {
+  if (data.settings.theme === theme) return;
+  data.settings.theme = theme;
+  applyTheme(theme);
+  // Update the icon in place instead of re-rendering, so unsaved form input is kept.
+  const btn = document.querySelector('.theme-toggle');
+  if (btn) {
+    btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+    btn.title = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  }
+  try {
+    await api('/api/settings', 'PUT', { theme });
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+// ---------- Box detail screen ----------
+
+function renderBox(root) {
+  const box = getBox(view.boxId);
+  if (!box) return goToHome();
+
+  const header = renderHeader({
+    title: `Box ${box.number}${box.description ? ' — ' + box.description : ''}`,
+    right: el('button', { class: 'btn btn-primary', onclick: () => navigate({ name: 'newItem', boxId: box.id }) }, '+ Add Item'),
+  });
+
+  const main = el('main', { class: 'main' });
+
+  // --- Box info card (editable) ---
+  const numberInput = el('input', { type: 'number', min: '1', step: '1', value: String(box.number) });
+  const descInput = el('input', { type: 'text', placeholder: 'Describe this box (optional)', value: box.description });
+  const errorEl = el('div', { class: 'error-text' });
+
+  main.append(el('section', { class: 'box-info-card' },
+    el('h2', { class: 'card-title' }, `Edit Box ${box.number}`),
+    el('div', { class: 'form-row' },
+      el('div', { class: 'form-field' }, el('label', {}, 'Number *'), numberInput, errorEl),
+      el('div', { class: 'form-field' }, el('label', {}, 'Description'), descInput),
+    ),
+    el('div', { style: 'margin-top: 16px; display:flex; gap: 10px;' },
+      el('button', { class: 'btn btn-primary', onclick: () => saveBox(box.id, numberInput, descInput, errorEl) }, 'Save box'),
+      el('button', { class: 'btn btn-danger', onclick: () => deleteBox(box.id) }, 'Delete box'),
+    ),
+  ));
+
+  // --- Items section ---
+  main.append(renderItemsSection(box));
+
+  root.append(header, main);
+}
+
+async function saveBox(boxId, numberInput, descInput, errorEl) {
+  const number = Number(numberInput.value);
+  if (!Number.isInteger(number) || number < 1) {
+    errorEl.textContent = 'Box number must be a whole number of at least 1.';
+    return;
+  }
+  try {
+    await api(`/api/boxes/${boxId}`, 'PUT', { number, description: descInput.value.trim() });
+    const box = getBox(boxId);
+    box.number = number;
+    box.description = descInput.value.trim();
+    showToast('Box saved');
+    render();
+  } catch (err) {
+    errorEl.textContent = err.message;
+  }
+}
+
+function renderItemsSection(box) {
+  const section = el('section', { class: 'items-section' },
+    el('div', { class: 'section-header' },
+      el('span', { class: 'section-title' }, `Items (${box.items.length})`),
+      el('span', { style: 'font-size:14px;color:var(--text-muted)' }, `Total: ${fmtCad(boxTotal(box))}`),
+    ),
+  );
+
+  if (box.items.length === 0) {
+    section.append(el('div', { class: 'empty-state' },
+      'No items in this box yet.', el('br'), 'Click “Add Item” to add some.'));
+  } else {
+    const list = el('div', { class: 'item-list' });
+    for (const item of box.items) list.append(renderItemRow(box, item));
+    section.append(list);
+  }
+  return section;
+}
+
+function renderItemRow(box, item) {
+  return el('div', { class: 'item-row', onclick: () => navigate({ name: 'item', boxId: box.id, itemId: item.id }) },
+    el('div', {},
+      el('div', { class: 'item-name' }, item.name),
+      item.description ? el('div', { class: 'item-desc' }, item.description) : null,
+    ),
+    el('div', { class: 'item-qty' }, 'Qty ', el('strong', {}, String(item.quantity))),
+    el('div', { class: 'item-value' }, fmtCad(itemTotal(item)), el('span', { class: 'item-per-unit' }, `× ${fmtCad(item.perItemValue)}`)),
+    el('div', { class: 'item-actions' },
+      el('button', { class: 'btn btn-danger', title: 'Delete item', onclick: (e) => { e.stopPropagation(); deleteItem(box.id, item.id); } }, 'Delete'),
+    ),
+  );
+}
+
+// ---------- Item detail screen ----------
+
+function renderItem(root) {
+  const box = getBox(view.boxId);
+  const item = box ? getItem(box.id, view.itemId) : null;
+  if (!item) return goToHome();
+
+  const header = renderHeader({ title: `Edit “${item.name}”` });
+
+  const main = el('main', { class: 'main' });
+
+  const nameInput = el('input', { type: 'text', value: item.name });
+  const qtyInput = el('input', { type: 'number', min: '1', step: '1', value: String(item.quantity) });
+  const valInput = el('input', { type: 'number', min: '0', step: '0.01', value: String(item.perItemValue) });
+  const descInput = el('input', { type: 'text', placeholder: 'Description (optional)', value: item.description });
+  const asinInput = el('input', { type: 'text', placeholder: 'Amazon ASIN (optional)', value: item.asin });
+  const totalDisplay = el('div', { class: 'total-value-display' }, fmtCad(itemTotal(item)));
+  const errorEl = el('div', { class: 'error-text' });
+
+  const { stepQty } = wireQuantityStepper(qtyInput, valInput, totalDisplay);
+
+  main.append(el('section', { class: 'item-card' },
+    el('h2', { class: 'card-title' }, 'Edit Item'),
+    el('div', { class: 'item-detail-grid' },
+      el('div', { class: 'form-field' }, el('label', {}, 'Name *'), nameInput),
+      el('div', { class: 'form-field' }, el('label', {}, 'Quantity *'),
+        el('div', { class: 'quantity-stepper' },
+          el('button', { class: 'step-btn', title: 'Decrease quantity by 1', onclick: () => stepQty(-1) }, '−'),
+          qtyInput,
+          el('button', { class: 'step-btn', title: 'Increase quantity by 1', onclick: () => stepQty(1) }, '+'),
+        )),
+      el('div', { class: 'form-field' }, el('label', {}, 'Per-item value (CAD) *'), valInput),
+      el('div', { class: 'form-field' }, el('label', {}, 'Total value (auto)'), totalDisplay),
+      el('div', { class: 'form-field' }, el('label', {}, 'Description'), descInput),
+      el('div', { class: 'form-field' }, el('label', {}, 'Amazon ASIN'), asinInput),
+    ),
+    errorEl,
+    el('div', { style: 'margin-top: 18px; display:flex; gap: 10px;' },
+      el('button', { class: 'btn btn-primary', onclick: () => saveItem(box.id, item.id, nameInput, qtyInput, valInput, descInput, asinInput, errorEl) }, 'Save item'),
+      el('button', { class: 'btn btn-danger', onclick: () => deleteItem(box.id, item.id) }, 'Delete item'),
+    ),
+  ));
+
+  root.append(header, main);
+}
+
+async function saveItem(boxId, itemId, nameInput, qtyInput, valInput, descInput, asinInput, errorEl) {
+  const name = nameInput.value.trim();
+  const quantity = Number(qtyInput.value);
+  const perItemValue = Number(valInput.value);
+
+  if (name === '') return setFieldError(errorEl, 'Name is required.');
+  if (!Number.isInteger(quantity) || quantity < 1) return setFieldError(errorEl, 'Quantity must be a whole number of at least 1.');
+  if (isNaN(perItemValue) || perItemValue < 0) return setFieldError(errorEl, 'Per-item value must be $0 or more.');
+
+  try {
+    await api(`/api/boxes/${boxId}/items/${itemId}`, 'PUT', {
+      name, quantity, perItemValue, description: descInput.value.trim(), asin: asinInput.value.trim(),
+    });
+    const item = getItem(boxId, itemId);
+    item.name = name;
+    item.quantity = quantity;
+    item.perItemValue = perItemValue;
+    item.description = descInput.value.trim();
+    item.asin = asinInput.value.trim();
+    showToast('Item saved');
+    render();
+  } catch (err) {
+    setFieldError(errorEl, err.message);
+  }
+}
+
+// ---------- New box screen ----------
+
+function renderNewBox(root) {
+  const numbers = data.boxes.map((b) => Number(b.number)).filter(Number.isInteger);
+  const defaultNumber = numbers.length ? Math.max(...numbers) + 1 : 1;
+
+  const header = renderHeader({ title: 'New Box' });
+  const main = el('main', { class: 'main' });
+
+  const numberInput = el('input', { type: 'number', min: '1', step: '1', value: String(defaultNumber) });
+  const descInput = el('input', { type: 'text', placeholder: 'Describe this box (optional)' });
+  const errorEl = el('div', { class: 'error-text' });
+
+  main.append(el('section', { class: 'box-info-card' },
+    el('h2', { class: 'card-title' }, 'Create a new box'),
+    el('div', { class: 'form-row' },
+      el('div', { class: 'form-field' }, el('label', {}, 'Number *'), numberInput, errorEl),
+      el('div', { class: 'form-field' }, el('label', {}, 'Description'), descInput),
+    ),
+    el('div', { style: 'margin-top: 18px; display:flex; gap: 10px;' },
+      el('button', { class: 'btn btn-primary', onclick: () => createBox(numberInput, descInput, errorEl) }, 'Create box'),
+      el('button', { class: 'btn btn-secondary', onclick: goBack }, 'Cancel'),
+    ),
+  ));
+
+  root.append(header, main);
+}
+
+async function createBox(numberInput, descInput, errorEl) {
+  const number = Number(numberInput.value);
+  if (!Number.isInteger(number) || number < 1) return setFieldError(errorEl, 'Box number must be a whole number of at least 1.');
+  try {
+    const box = await api('/api/boxes', 'POST', { number, description: descInput.value.trim() });
+    data.boxes.push(box);
+    showToast('Box created');
+    // Go straight to the new box's screen. History stays [home], so Back returns home.
+    view = { name: 'box', boxId: box.id };
+    render();
+  } catch (err) {
+    setFieldError(errorEl, err.message);
+  }
+}
+
+// ---------- New item screen ----------
+
+function renderNewItem(root) {
+  const header = renderHeader({ title: 'New Item' });
+  const main = el('main', { class: 'main' });
+
+  const nameInput = el('input', { type: 'text', placeholder: 'Item name (required)' });
+  const qtyInput = el('input', { type: 'number', min: '1', step: '1', value: '1' });
+  const valInput = el('input', { type: 'number', min: '0', step: '0.01', value: '0' });
+  const descInput = el('input', { type: 'text', placeholder: 'Description (optional)' });
+  const asinInput = el('input', { type: 'text', placeholder: 'Amazon ASIN (optional)' });
+  const totalDisplay = el('div', { class: 'total-value-display' }, fmtCad(0));
+  const errorEl = el('div', { class: 'error-text' });
+
+  const { stepQty } = wireQuantityStepper(qtyInput, valInput, totalDisplay);
+
+  main.append(el('section', { class: 'item-card' },
+    el('h2', { class: 'card-title' }, 'Create a new item'),
+    el('div', { class: 'item-detail-grid' },
+      el('div', { class: 'form-field' }, el('label', {}, 'Name *'), nameInput),
+      el('div', { class: 'form-field' }, el('label', {}, 'Quantity *'),
+        el('div', { class: 'quantity-stepper' },
+          el('button', { class: 'step-btn', title: 'Decrease quantity by 1', onclick: () => stepQty(-1) }, '−'),
+          qtyInput,
+          el('button', { class: 'step-btn', title: 'Increase quantity by 1', onclick: () => stepQty(1) }, '+'),
+        )),
+      el('div', { class: 'form-field' }, el('label', {}, 'Per-item value (CAD) *'), valInput),
+      el('div', { class: 'form-field' }, el('label', {}, 'Total value (auto)'), totalDisplay),
+      el('div', { class: 'form-field' }, el('label', {}, 'Description'), descInput),
+      el('div', { class: 'form-field' }, el('label', {}, 'Amazon ASIN'), asinInput),
+    ),
+    errorEl,
+    el('div', { style: 'margin-top: 18px; display:flex; gap: 10px;' },
+      el('button', { class: 'btn btn-primary', onclick: () => addItem(view.boxId, nameInput, qtyInput, valInput, descInput, asinInput, errorEl) }, 'Create item'),
+      el('button', { class: 'btn btn-secondary', onclick: goBack }, 'Cancel'),
+    ),
+  ));
+
+  root.append(header, main);
+}
+
+async function addItem(boxId, nameInput, qtyInput, valInput, descInput, asinInput, errorEl) {
+  const name = nameInput.value.trim();
+  const quantity = Number(qtyInput.value);
+  const perItemValue = Number(valInput.value);
+
+  if (name === '') return setFieldError(errorEl, 'Name is required.');
+  if (!Number.isInteger(quantity) || quantity < 1) return setFieldError(errorEl, 'Quantity must be a whole number of at least 1.');
+  if (isNaN(perItemValue) || perItemValue < 0) return setFieldError(errorEl, 'Per-item value must be $0 or more.');
+
+  try {
+    const item = await api(`/api/boxes/${boxId}/items`, 'POST', {
+      name, quantity, perItemValue, description: descInput.value.trim(), asin: asinInput.value.trim(),
+    });
+    const box = getBox(boxId);
+    box.items.push(item);
+    showToast('Item created');
+    // Return to the box screen; drop the now-stale box entry from history so Back goes home.
+    historyStack.pop();
+    view = { name: 'box', boxId };
+    render();
+  } catch (err) {
+    setFieldError(errorEl, err.message);
+  }
+}
+
+// ---------- Shared controls ----------
+
+function wireQuantityStepper(qtyInput, valInput, totalDisplay) {
+  function updateTotal() {
+    const q = Number(qtyInput.value);
+    const v = Number(valInput.value);
+    totalDisplay.textContent = (Number.isFinite(q) && Number.isFinite(v)) ? fmtCad(Math.round(q * v * 100) / 100) : fmtCad(0);
+  }
+  function stepQty(delta) {
+    let q = Number(qtyInput.value);
+    if (!Number.isInteger(q)) q = 1;
+    qtyInput.value = String(Math.max(1, q + delta));
+    updateTotal();
+  }
+  qtyInput.addEventListener('input', updateTotal);
+  valInput.addEventListener('input', updateTotal);
+  return { stepQty };
+}
+
+function setFieldError(errorEl, msg) {
+  errorEl.textContent = msg;
+}
+
+async function deleteItem(boxId, itemId) {
+  const item = getItem(boxId, itemId);
+  if (!item || !confirm(`Delete “${item.name}”?`)) return;
+  try {
+    await api(`/api/boxes/${boxId}/items/${itemId}`, 'DELETE');
+    const box = getBox(boxId);
+    box.items = box.items.filter((i) => i.id !== itemId);
+    showToast('Item deleted');
+    render();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function deleteBox(boxId) {
+  const box = getBox(boxId);
+  if (!box || !confirm(`Delete box ${box.number} and all its items?`)) return;
+  try {
+    await api(`/api/boxes/${boxId}`, 'DELETE');
+    data.boxes = data.boxes.filter((b) => b.id !== boxId);
+    showToast('Box deleted');
+    goToHome();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+// ---------- Router / render ----------
+
+function render() {
+  const app = document.getElementById('app');
+  app.innerHTML = '';
+  if (view.name === 'home') renderHome(app);
+  else if (view.name === 'box') renderBox(app);
+  else if (view.name === 'item') renderItem(app);
+  else if (view.name === 'newBox') renderNewBox(app);
+  else if (view.name === 'newItem') renderNewItem(app);
+}
+
+async function init() {
+  try {
+    data = await api('/api/data', 'GET');
+  } catch (err) {
+    document.getElementById('app').innerHTML =
+      '<main class="main"><div class="empty-state">Could not load data.<br>Is the server running? (' + err.message + ')</div></main>';
+    return;
+  }
+  applyTheme(data.settings.theme);
+  render();
+}
+
+init();

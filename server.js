@@ -1,0 +1,352 @@
+#!/usr/bin/env node
+/**
+ * MovingBox — local moving-inventory web app.
+ *
+ * Zero dependencies: uses only Node.js built-in modules, so the whole folder
+ * (server.js + public/ + data.json) can be copied to a USB drive and run on
+ * any machine with Node.js installed via:  node server.js [port]
+ *
+ * Data is persisted in data.json next to this file.
+ */
+'use strict';
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = parseInt(process.argv[2] || process.env.PORT || '3000', 10);
+const ROOT_DIR = __dirname;
+const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
+const DATA_FILE = path.join(ROOT_DIR, 'data.json');
+
+// ---------------------------------------------------------------------------
+// Data layer
+// ---------------------------------------------------------------------------
+
+function defaultData() {
+  return { settings: { viewMode: 'tiles', theme: 'light' }, boxes: [] };
+}
+
+function normalize(data) {
+  if (!data || typeof data !== 'object') return defaultData();
+  if (!Array.isArray(data.boxes)) data.boxes = [];
+  for (const box of data.boxes) {
+    if (!box || typeof box !== 'object') continue;
+    if (!Array.isArray(box.items)) box.items = [];
+    for (const item of box.items) {
+      if (!item || typeof item !== 'object') continue;
+      item.quantity = Number(item.quantity) || 1;
+      item.perItemValue = Number(item.perItemValue) || 0;
+      item.name = String(item.name ?? '');
+      item.description = String(item.description ?? '');
+      item.asin = String(item.asin ?? '');
+    }
+  }
+  if (!data.settings || typeof data.settings !== 'object') data.settings = {};
+  if (data.settings.viewMode !== 'tiles' && data.settings.viewMode !== 'list') {
+    data.settings.viewMode = 'tiles';
+  }
+  if (data.settings.theme !== 'light' && data.settings.theme !== 'dark') {
+    data.settings.theme = 'light';
+  }
+  return data;
+}
+
+function loadData() {
+  try {
+    const raw = fs.readFileSync(DATA_FILE, 'utf8');
+    return normalize(JSON.parse(raw));
+  } catch (err) {
+    // Missing or corrupt file: start fresh.
+    return defaultData();
+  }
+}
+
+function saveData(data) {
+  const tmp = DATA_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n');
+  fs.renameSync(tmp, DATA_FILE); // atomic on the same filesystem
+}
+
+// ---------------------------------------------------------------------------
+// Validation helpers
+// ---------------------------------------------------------------------------
+
+function validateBox(body) {
+  const errors = [];
+  let number = null; // null means "not provided" -> server applies the default
+  if (body.number !== undefined && body.number !== null && String(body.number).trim() !== '') {
+    const n = Number(body.number);
+    if (!Number.isInteger(n) || n < 1) {
+      errors.push('Box number must be a whole number of at least 1.');
+    } else {
+      number = n;
+    }
+  }
+  const description = typeof body.description === 'string' ? body.description.trim() : '';
+  return { errors, number, description };
+}
+
+function validateItem(body) {
+  const errors = [];
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  if (name === '') errors.push('Name is required.');
+
+  const quantity = Number(body.quantity);
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    errors.push('Quantity must be a whole number of at least 1.');
+  }
+
+  const perItemValue = Number(body.perItemValue);
+  if (isNaN(perItemValue) || perItemValue < 0) {
+    errors.push('Per-item value must be $0 or more.');
+  }
+
+  const description = typeof body.description === 'string' ? body.description.trim() : '';
+  const asin = typeof body.asin === 'string' ? body.asin.trim() : '';
+
+  return {
+    errors,
+    name: name || null,
+    quantity: Number.isInteger(quantity) && quantity >= 1 ? quantity : null,
+    perItemValue: !isNaN(perItemValue) && perItemValue >= 0 ? perItemValue : null,
+    description,
+    asin,
+  };
+}
+
+function itemTotal(item) {
+  return Math.round(item.quantity * item.perItemValue * 100) / 100;
+}
+
+function withTotals(box) {
+  return {
+    ...box,
+    items: box.items.map((item) => ({ ...item, totalValue: itemTotal(item) })),
+    itemCount: box.items.length,
+    totalValue: Math.round(box.items.reduce((sum, i) => sum + itemTotal(i), 0) * 100) / 100,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// HTTP helpers
+// ---------------------------------------------------------------------------
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (chunk) => { raw += chunk; });
+    req.on('end', () => {
+      try {
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch (err) {
+        reject(new Error('Invalid JSON body'));
+      }
+    });
+  });
+}
+
+function sendJson(res, status, body) {
+  res.writeHead(status, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(body));
+}
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+};
+
+function serveStatic(req, res) {
+  let urlPath = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+  if (urlPath === '/') urlPath = '/index.html';
+  const filePath = path.join(PUBLIC_DIR, path.normalize(urlPath));
+  if (!filePath.startsWith(PUBLIC_DIR)) {
+    sendJson(res, 403, { error: 'Forbidden' });
+    return;
+  }
+  fs.readFile(filePath, (err, buf) => {
+    if (err) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Not found');
+      return;
+    }
+    const ext = path.extname(filePath).toLowerCase();
+    res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+    res.end(buf);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// API routes
+// ---------------------------------------------------------------------------
+
+function handleApi(req, res) {
+  const url = new URL(req.url, 'http://localhost');
+  const pathParts = url.pathname.split('/').filter(Boolean); // e.g. ['api', 'boxes', '123']
+
+  (async () => {
+    try {
+      if (req.method === 'GET' && pathParts.join('/') === 'api/data') {
+        sendJson(res, 200, loadData());
+        return;
+      }
+
+      // PUT /api/settings
+      if (req.method === 'PUT' && pathParts.join('/') === 'api/settings') {
+        const body = await readBody(req);
+        const data = loadData();
+        if (body.viewMode !== undefined && body.viewMode !== null) {
+          if (body.viewMode !== 'tiles' && body.viewMode !== 'list') {
+            return sendJson(res, 400, { error: 'Invalid view mode' });
+          }
+          data.settings.viewMode = body.viewMode;
+        }
+        if (body.theme !== undefined && body.theme !== null) {
+          if (body.theme !== 'light' && body.theme !== 'dark') {
+            return sendJson(res, 400, { error: 'Invalid theme' });
+          }
+          data.settings.theme = body.theme;
+        }
+        saveData(data);
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      // POST /api/boxes
+      if (req.method === 'POST' && pathParts.join('/') === 'api/boxes') {
+        const body = await readBody(req);
+        const data = loadData();
+        const v = validateBox(body);
+        if (v.errors.length) return sendJson(res, 400, { error: v.errors.join(' ') });
+
+        // Default number: largest current number + 1 (or 1 if none).
+        const numbers = data.boxes.map((b) => Number(b.number)).filter(Number.isInteger);
+        const nextNumber = v.number ?? (numbers.length ? Math.max(...numbers) + 1 : 1);
+
+        const box = {
+          id: crypto.randomUUID(),
+          number: nextNumber,
+          description: v.description,
+          items: [],
+        };
+        data.boxes.push(box);
+        saveData(data);
+        sendJson(res, 201, withTotals(box));
+        return;
+      }
+
+      // PUT /api/boxes/:id
+      if (req.method === 'PUT' && pathParts[0] === 'api' && pathParts[1] === 'boxes' && pathParts.length === 3) {
+        const body = await readBody(req);
+        const data = loadData();
+        const box = data.boxes.find((b) => b.id === pathParts[2]);
+        if (!box) return sendJson(res, 404, { error: 'Box not found' });
+
+        const v = validateBox(body);
+        if (v.errors.length) return sendJson(res, 400, { error: v.errors.join(' ') });
+        if (v.number === null) return sendJson(res, 400, { error: 'Box number is required.' });
+        box.number = v.number;
+        box.description = v.description;
+        saveData(data);
+        sendJson(res, 200, withTotals(box));
+        return;
+      }
+
+      // DELETE /api/boxes/:id
+      if (req.method === 'DELETE' && pathParts[0] === 'api' && pathParts[1] === 'boxes' && pathParts.length === 3) {
+        const data = loadData();
+        const idx = data.boxes.findIndex((b) => b.id === pathParts[2]);
+        if (idx === -1) return sendJson(res, 404, { error: 'Box not found' });
+        data.boxes.splice(idx, 1);
+        saveData(data);
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      // POST /api/boxes/:id/items
+      if (req.method === 'POST' && pathParts[0] === 'api' && pathParts[1] === 'boxes' && pathParts[2] !== undefined && pathParts[3] === 'items') {
+        const body = await readBody(req);
+        const data = loadData();
+        const box = data.boxes.find((b) => b.id === pathParts[2]);
+        if (!box) return sendJson(res, 404, { error: 'Box not found' });
+
+        const v = validateItem(body);
+        if (v.errors.length) return sendJson(res, 400, { error: v.errors.join(' ') });
+
+        const item = {
+          id: crypto.randomUUID(),
+          name: v.name,
+          quantity: v.quantity,
+          perItemValue: v.perItemValue,
+          description: v.description,
+          asin: v.asin,
+        };
+        box.items.push(item);
+        saveData(data);
+        sendJson(res, 201, { ...item, totalValue: itemTotal(item) });
+        return;
+      }
+
+      // PUT /api/boxes/:id/items/:itemId
+      if (req.method === 'PUT' && pathParts[0] === 'api' && pathParts[1] === 'boxes' && pathParts[3] === 'items' && pathParts.length === 5) {
+        const body = await readBody(req);
+        const data = loadData();
+        const box = data.boxes.find((b) => b.id === pathParts[2]);
+        if (!box) return sendJson(res, 404, { error: 'Box not found' });
+        const item = box.items.find((i) => i.id === pathParts[4]);
+        if (!item) return sendJson(res, 404, { error: 'Item not found' });
+
+        const v = validateItem(body);
+        if (v.errors.length) return sendJson(res, 400, { error: v.errors.join(' ') });
+        item.name = v.name;
+        item.quantity = v.quantity;
+        item.perItemValue = v.perItemValue;
+        item.description = v.description;
+        item.asin = v.asin;
+        saveData(data);
+        sendJson(res, 200, { ...item, totalValue: itemTotal(item) });
+        return;
+      }
+
+      // DELETE /api/boxes/:id/items/:itemId
+      if (req.method === 'DELETE' && pathParts[0] === 'api' && pathParts[1] === 'boxes' && pathParts[3] === 'items' && pathParts.length === 5) {
+        const data = loadData();
+        const box = data.boxes.find((b) => b.id === pathParts[2]);
+        if (!box) return sendJson(res, 404, { error: 'Box not found' });
+        const idx = box.items.findIndex((i) => i.id === pathParts[4]);
+        if (idx === -1) return sendJson(res, 404, { error: 'Item not found' });
+        box.items.splice(idx, 1);
+        saveData(data);
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      sendJson(res, 404, { error: 'Not found' });
+    } catch (err) {
+      sendJson(res, 500, { error: err.message || 'Internal server error' });
+    }
+  })();
+}
+
+// ---------------------------------------------------------------------------
+// Server
+// ---------------------------------------------------------------------------
+
+const server = http.createServer((req, res) => {
+  if (req.url.startsWith('/api/')) {
+    handleApi(req, res);
+  } else {
+    serveStatic(req, res);
+  }
+});
+
+server.listen(PORT, () => {
+  console.log(`MovingBox running at http://localhost:${PORT}`);
+  console.log(`Data file: ${DATA_FILE}`);
+});
