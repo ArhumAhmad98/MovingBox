@@ -103,12 +103,17 @@ function showToast(msg, isError = false) {
 function renderHeader({ title, right }) {
   return el('header', { class: 'site-header' },
     el('div', { class: 'header-left' },
-      el('button', { class: 'home-btn', title: 'Go to home screen', onclick: goToHome }, '🏠 Home'),
+      el('button', { class: 'home-btn', title: 'Go to home screen', onclick: goToHome },
+        el('span', { class: 'home-btn-emoji' }, '🏠'),
+        el('span', { class: 'home-btn-label' }, 'Home'),
+      ),
       historyStack.length > 0
         ? el('button', { class: 'icon-btn', title: 'Back', onclick: goBack }, '←')
         : null,
+      // Title moved next to the back arrow so the search bar can own the centre.
+      title ? el('span', { class: 'header-title' }, title) : null,
     ),
-    el('div', { class: 'header-center' }, title),
+    el('div', { class: 'header-center' }, renderSearchBar()),
     el('div', { class: 'header-right' }, right || el('div'), renderThemeToggle()),
   );
 }
@@ -122,14 +127,13 @@ function renderHome(root) {
     el('div', { class: 'header-left' },
       el('span', { style: 'font-size:17px;font-weight:700' }, '📦 MovingBox'),
     ),
+    el('div', { class: 'header-center' }, renderSearchBar()),
     el('div', { class: 'header-right' },
       el('div', { class: 'view-toggle' },
         el('button', { class: mode === 'tiles' ? 'active' : '', onclick: () => setViewMode('tiles') }, 'Tiles'),
         el('button', { class: mode === 'list' ? 'active' : '', onclick: () => setViewMode('list') }, 'List')),
       el('button', { class: 'btn btn-primary', onclick: () => navigate({ name: 'newBox' }) }, '+ New Box'),
-    ),
-    // Direct child of the header so margin-left:auto (see CSS) pushes it to the right edge.
-    renderThemeToggle(),
+      renderThemeToggle()),
   );
 
   const main = el('main', { class: 'main' });
@@ -186,6 +190,118 @@ async function setViewMode(mode) {
     showToast(err.message, true);
   }
   render();
+}
+
+// ---------- Search bar (centre of the navbar) ----------
+
+function renderSearchBar() {
+  const bar = el('div', { class: 'search-bar' });
+  const iconBtn = el('button', {
+    class: 'icon-btn search-icon-btn',
+    title: 'Search items by name or ASIN',
+    onclick: () => expandSearch(bar),
+  }, '🔍');
+  const input = el('input', {
+    type: 'text',
+    placeholder: 'Search items or ASIN…',
+    autocomplete: 'off',
+  });
+  const clearBtn = el('button', {
+    class: 'icon-btn search-clear-btn',
+    title: 'Clear search',
+    onclick: () => {
+      input.value = '';
+      syncHasText(bar, input);
+      updateSearchResults(input, bar);
+    },
+  }, '×');
+  const dropdown = el('div', { class: 'search-dropdown' });
+
+  bar.append(iconBtn, input, clearBtn, dropdown);
+
+  let debounceTimer = null;
+  input.addEventListener('input', () => {
+    syncHasText(bar, input);
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => updateSearchResults(input, bar), 150);
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') collapseSearch(bar);
+  });
+
+  return bar;
+}
+
+// Keep the .has-text class (which controls the × button) in sync with the
+// input value. Needed for programmatic changes too, since those don't fire
+// the 'input' event.
+function syncHasText(bar, input) {
+  bar.classList.toggle('has-text', input.value.trim() !== '');
+}
+
+function expandSearch(bar) {
+  if (bar.classList.contains('expanded')) return;
+  bar.classList.add('expanded');
+  const input = bar.querySelector('input');
+  if (input) input.focus();
+  // Re-show results for a query that was left behind when collapsed.
+  updateSearchResults(input, bar);
+}
+
+function collapseSearch(bar) {
+  if (!bar || !bar.classList.contains('expanded')) return;
+  bar.classList.remove('expanded');
+  const input = bar.querySelector('input');
+  if (input) input.blur();
+  // Hide the dropdown immediately; the query text is kept so reopening
+  // restores the previous results.
+  const dropdown = bar.querySelector('.search-dropdown');
+  if (dropdown) {
+    dropdown.classList.remove('visible');
+    dropdown.innerHTML = '';
+  }
+}
+
+// Every (box, item) entry is its own result, so the same item stored in
+// multiple boxes shows up once per box.
+function searchItems(query) {
+  const results = [];
+  for (const box of data.boxes) {
+    for (const item of box.items) {
+      if (item.name.toLowerCase().includes(query) || item.asin.toLowerCase().includes(query)) {
+        results.push({ box, item });
+      }
+    }
+  }
+  return results;
+}
+
+function updateSearchResults(input, bar) {
+  const query = input.value.trim().toLowerCase();
+  const dropdown = bar.querySelector('.search-dropdown');
+  if (!dropdown) return;
+  if (query === '') {
+    dropdown.innerHTML = '';
+    dropdown.classList.remove('visible');
+    return;
+  }
+  const results = searchItems(query);
+  dropdown.innerHTML = '';
+  if (results.length === 0) {
+    dropdown.append(el('div', { class: 'search-result-empty' }, 'No items found'));
+  } else {
+    for (const { box, item } of results) {
+      const row = el('div', {
+        class: 'search-result',
+        onclick: () => navigate({ name: 'item', boxId: box.id, itemId: item.id }),
+      },
+        el('div', { class: 'search-result-name' }, item.name),
+        el('div', { class: 'search-result-box' }, `Box ${box.number}${box.description ? ' — ' + box.description : ''}`),
+      );
+      dropdown.append(row);
+    }
+  }
+  dropdown.classList.add('visible');
 }
 
 // ---------- Theme ----------
@@ -560,6 +676,13 @@ async function init() {
       '<main class="main"><div class="empty-state">Could not load data.<br>Is the server running? (' + err.message + ')</div></main>';
     return;
   }
+  // Collapse the search bar when clicking anywhere outside of it.
+  document.addEventListener('click', (e) => {
+    const bar = document.querySelector('.search-bar');
+    if (!bar || !bar.classList.contains('expanded')) return;
+    if (!bar.contains(e.target)) collapseSearch(bar);
+  });
+
   applyTheme(data.settings.theme);
   render();
 }
