@@ -9,12 +9,12 @@ export function renderSearchBar() {
   const bar = el('div', { class: 'search-bar' });
   const iconBtn = el('button', {
     class: 'icon-btn search-icon-btn',
-    title: 'Search items, categories, or ASIN',
+    title: 'Search boxes, items, categories, or ASIN',
     onclick: () => expandSearch(bar),
   }, '🔍');
   const input = el('input', {
     type: 'text',
-    placeholder: 'Search items, categories or ASIN…',
+    placeholder: 'Search boxes, items, categories or ASIN…',
     autocomplete: 'off',
   });
   const clearBtn = el('button', {
@@ -73,6 +73,11 @@ export function collapseSearch(bar) {
   }
 }
 
+// Boxes match on their description only (the number is not searchable).
+function searchBoxes(query) {
+  return state.data.boxes.filter((box) => box.description.toLowerCase().includes(query));
+}
+
 // Every (box, item) entry is its own result, so the same item stored in
 // multiple boxes shows up once per box.
 function searchItems(query) {
@@ -96,13 +101,27 @@ export function updateSearchResults(input, bar) {
     dropdown.classList.remove('visible');
     return;
   }
+  const boxResults = searchBoxes(query);
   const itemResults = searchItems(query);
   const categoryResults = getCategories().filter((name) => name.toLowerCase().includes(query));
 
   dropdown.innerHTML = '';
-  if (itemResults.length === 0 && categoryResults.length === 0) {
+  if (boxResults.length === 0 && itemResults.length === 0 && categoryResults.length === 0) {
     dropdown.append(el('div', { class: 'search-result-empty' }, 'No results found'));
   } else {
+    if (boxResults.length > 0) {
+      dropdown.append(el('div', { class: 'search-result-section' }, 'Boxes'));
+      for (const box of boxResults) {
+        const row = el('div', {
+          class: 'search-result',
+          onclick: () => navigate({ name: 'box', boxId: box.id }),
+        },
+          el('div', { class: 'search-result-name' }, box.description),
+          el('div', { class: 'search-result-box' }, `Box ${box.number}`),
+        );
+        dropdown.append(row);
+      }
+    }
     if (itemResults.length > 0) {
       dropdown.append(el('div', { class: 'search-result-section' }, 'Items'));
       for (const { box, item } of itemResults) {

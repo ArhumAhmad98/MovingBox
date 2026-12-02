@@ -6,7 +6,7 @@ A local web app to track what's in each of your moving boxes.
 
 - **Boxes** — numbered (default = largest current number + 1), with an editable description
 - **Items** — name, optional category (live-search dropdown of existing categories), quantity (with − / + buttons and typing), per-item value (CAD), auto-calculated total value, optional description and Amazon ASIN
-- **Categories** — group items under a category; the search bar lists matching items and categories in separate sections, and clicking a category opens a page showing all its items with their boxes (tiles or list view)
+- **Categories** — group items under a category; the search bar lists matching boxes (by description), items, and categories in separate sections, and clicking a category opens a page showing all its items with their boxes (tiles or list view)
 - **View modes** — tiles or list on the home screen (boxes), box detail screen (items), and category page; preference is saved. On the home screen, boxes show their number as a small badge with the description as the main text
 - **Navigation** — back arrow and home button on every sub-screen; the item edit screen also shows clickable chips for the item's box and category, jumping straight to their screens
 - **Move** — from an item's page, move it (or part of it) into another box. If the destination already contains the same item (same name and per-item value, or same ASIN), you're asked whether to combine them into one (the combined item keeps the larger per-item value) or keep them as separate entries
