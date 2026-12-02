@@ -119,7 +119,9 @@ function renderItemRow(box, item) {
   return el('div', { class: 'item-row', onclick: () => navigate({ name: 'item', boxId: box.id, itemId: item.id }) },
     el('div', {},
       el('div', { class: 'item-name' }, item.name),
-      item.category ? el('div', { class: 'item-category' }, item.category) : null,
+      item.category
+        ? el('button', { class: 'item-category subtitle-link', title: `View "${item.category}" category`, onclick: (e) => { e.stopPropagation(); navigate({ name: 'category', categoryId: item.category }); } }, item.category)
+        : null,
       item.description ? el('div', { class: 'item-desc' }, item.description) : null,
     ),
     renderAmazonLink(item),
@@ -139,7 +141,11 @@ function renderItemTile(box, item) {
   return el('div', { class: 'item-tile', onclick: () => navigate({ name: 'item', boxId: box.id, itemId: item.id }) },
     el('button', { class: 'box-delete-btn', title: 'Delete item', onclick: (e) => { e.stopPropagation(); deleteItem(box.id, item.id); } }, '🗑️'),
     el('div', { class: 'item-tile-name' }, name),
-    el('div', { class: 'tile-description' }, item.category || item.description || ''),
+    // Subtitle shows the category (clickable, jumps to its screen) or falls
+    // back to the description when the item has no category.
+    item.category
+      ? el('button', { class: 'tile-description subtitle-link', title: `View "${item.category}" category`, onclick: (e) => { e.stopPropagation(); navigate({ name: 'category', categoryId: item.category }); } }, item.category)
+      : el('div', { class: 'tile-description' }, item.description || ''),
     el('div', { class: 'tile-footer' },
       el('span', {}, `Qty ${item.quantity}`),
       el('span', { class: 'tile-per-unit' }, `× ${fmtCad(item.perItemValue)}`),

@@ -77,7 +77,8 @@ function renderCategoryTile({ box, item }) {
   const name = renderAmazonLink(item, item.name) || item.name;
   return el('div', { class: 'category-tile', onclick: () => navigate({ name: 'item', boxId: box.id, itemId: item.id }) },
     el('div', { class: 'category-tile-name' }, name),
-    el('div', { class: 'tile-description' }, `Box ${box.number}${box.description ? ' — ' + box.description : ''}`),
+    // Subtitle shows the box (clickable, jumps to its screen).
+    el('button', { class: 'tile-description subtitle-link', title: `View Box ${box.number}`, onclick: (e) => { e.stopPropagation(); navigate({ name: 'box', boxId: box.id }); } }, `Box ${box.number}${box.description ? ' — ' + box.description : ''}`),
     el('div', { class: 'tile-footer' },
       el('span', {}, `Qty ${item.quantity}`),
       el('span', { class: 'tile-per-unit' }, `× ${fmtCad(item.perItemValue)}`),
@@ -90,7 +91,8 @@ function renderCategoryRow({ box, item }) {
   return el('div', { class: 'category-row', onclick: () => navigate({ name: 'item', boxId: box.id, itemId: item.id }) },
     el('div', { class: 'row-main' },
       el('div', { class: 'row-name' }, item.name),
-      el('div', { class: 'row-meta' }, `Box ${box.number}${box.description ? ' — ' + box.description : ''}`),
+      // Subtitle shows the box (clickable, jumps to its screen).
+      el('button', { class: 'row-meta subtitle-link', title: `View Box ${box.number}`, onclick: (e) => { e.stopPropagation(); navigate({ name: 'box', boxId: box.id }); } }, `Box ${box.number}${box.description ? ' — ' + box.description : ''}`),
     ),
     el('div', { class: 'item-qty' }, 'Qty ', el('strong', {}, String(item.quantity))),
     el('div', { class: 'item-value' }, fmtCad(itemTotal(item)), el('span', { class: 'item-per-unit' }, `× ${fmtCad(item.perItemValue)}`)),
