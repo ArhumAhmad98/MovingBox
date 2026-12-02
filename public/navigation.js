@@ -7,6 +7,7 @@ export function sameView(a, b) {
   if (a.name !== b.name) return false;
   if (a.name === 'home') return true;
   if (a.name === 'category') return a.categoryId === b.categoryId;
+  if (a.name === 'tracking') return a.trackingNumber === b.trackingNumber;
   if (a.name === 'search') return a.query === b.query;
   return a.boxId === b.boxId && a.itemId === b.itemId;
 }

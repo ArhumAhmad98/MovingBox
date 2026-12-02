@@ -87,9 +87,14 @@ function renderBoxRow(box) {
     el('div', { class: 'row-number-badge' }, String(box.number)),
     el('div', { class: 'row-main' },
       el('div', { class: 'row-name' }, box.description || 'No description'),
-      // Tracking numbers are shown in list view only (not on tiles).
+      // Tracking numbers are shown in list view only (not on tiles). Each is
+      // clickable and jumps to the tracking number's page.
       trackingNumbers.length > 0
-        ? el('div', { class: 'row-meta tracking-numbers', title: trackingNumbers.join(', ') }, trackingNumbers.join(', '))
+        ? el('div', { class: 'row-meta tracking-numbers' },
+            trackingNumbers.map((n, i) => [
+              i > 0 ? ', ' : null,
+              el('button', { class: 'tracking-number-link', title: `View boxes tracked by ${n}`, onclick: () => navigate({ name: 'tracking', trackingNumber: n }) }, n),
+            ]).flat())
         : null,
     ),
     el('div', { class: 'row-count' }, `${box.items.length} item${box.items.length === 1 ? '' : 's'}`),

@@ -659,6 +659,22 @@ input[type="text"]:focus, input[type="number"]:focus {
 }
 .tracking-empty { color: var(--text-muted); font-size: 13px; margin-top: 12px; }
 
+/* Clickable tracking numbers (box screen and home list view): styled to look
+like plain monospace text; hovering makes it lighter and underlined. */
+.tracking-number-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.tracking-number-link:hover {
+  color: color-mix(in srgb, var(--text-muted) 60%, var(--text) 40%);
+  text-decoration: underline;
+}
+
 /* Tracking numbers in the home list view (list only, not tiles) */
 .row-meta.tracking-numbers {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

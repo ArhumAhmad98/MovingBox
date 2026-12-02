@@ -6,6 +6,7 @@ import { renderCategory } from './screens/category.js';
 import { renderSearch } from './screens/search.js';
 import { renderNewBox } from './screens/new-box.js';
 import { renderNewItem } from './screens/new-item.js';
+import { renderTracking } from './screens/tracking.js';
 
 // ---------- Router / render ----------
 
@@ -19,4 +20,5 @@ export function render() {
   else if (state.view.name === 'search') renderSearch(app);
   else if (state.view.name === 'newBox') renderNewBox(app);
   else if (state.view.name === 'newItem') renderNewItem(app);
+  else if (state.view.name === 'tracking') renderTracking(app);
 }

@@ -88,7 +88,9 @@ function renderTrackingNumbersSection(box) {
     const list = el('div', { class: 'tracking-list' });
     for (const n of numbers) {
       list.append(el('div', { class: 'tracking-row' },
-        el('span', { class: 'tracking-number' }, n),
+        // Clickable: jumps to the tracking number's page, which lists every
+        // box that tracks this number.
+        el('button', { class: 'tracking-number tracking-number-link', title: `View boxes tracked by ${n}`, onclick: () => navigate({ name: 'tracking', trackingNumber: n }) }, n),
         el('button', { class: 'btn btn-danger', title: 'Remove tracking number', onclick: () => removeTrackingNumber(box.id, n) }, 'Remove'),
       ));
     }
