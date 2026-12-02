@@ -345,18 +345,42 @@ html, body {
 .box-delete-btn:hover { background: var(--danger-soft); color: var(--danger); }
 .box-tile .box-delete-btn { position: absolute; top: 12px; right: 12px; }
 
+.tile-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 .tile-number {
-  font-size: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 38px;
+  height: 30px;
+  padding: 0 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 8px;
+  font-size: 16px;
   font-weight: 700;
-  line-height: 1.1;
 }
 .tile-description {
   margin-top: 6px;
-  color: var(--text-muted);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text);
   min-height: 20px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.box-tile .tile-description {
+  margin-top: 0;
+  font-size: 20px;
+  flex: 1;
+  min-width: 0;
+  padding-right: 36px; /* keep clear of the delete button */
 }
 .tile-footer {
   display: flex;

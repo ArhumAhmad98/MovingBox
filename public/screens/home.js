@@ -70,8 +70,10 @@ export function renderHome(root) {
 function renderBoxTile(box) {
   return el('div', { class: 'box-tile', onclick: () => navigate({ name: 'box', boxId: box.id }) },
     el('button', { class: 'box-delete-btn', title: 'Delete box', onclick: (e) => { e.stopPropagation(); deleteBox(box.id); } }, '🗑️'),
-    el('div', { class: 'tile-number' }, `Box ${box.number}`),
-    el('div', { class: 'tile-description' }, box.description || 'No description'),
+    el('div', { class: 'tile-header' },
+      el('div', { class: 'tile-number' }, String(box.number)),
+      el('div', { class: 'tile-description' }, box.description || 'No description'),
+    ),
     el('div', { class: 'tile-footer' },
       el('span', {}, `${box.items.length} item${box.items.length === 1 ? '' : 's'}`),
       el('span', { class: 'tile-total' }, fmtCad(boxTotal(box))),
