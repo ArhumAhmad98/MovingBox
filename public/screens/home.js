@@ -86,6 +86,7 @@ function renderBoxRow(box) {
       el('div', { class: 'row-name' }, `Box ${box.number}`),
       el('div', { class: 'row-meta' }, box.description || 'No description'),
     ),
+    el('div', { class: 'row-count' }, `${box.items.length} item${box.items.length === 1 ? '' : 's'}`),
     el('div', { class: 'row-total' }, fmtCad(boxTotal(box))),
     el('button', { class: 'box-delete-btn', title: 'Delete box', onclick: (e) => { e.stopPropagation(); deleteBox(box.id); } }, '🗑️'),
   );

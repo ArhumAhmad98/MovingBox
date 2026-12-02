@@ -78,6 +78,7 @@ function renderCategoryTile({ box, item }) {
     el('div', { class: 'tile-description' }, `Box ${box.number}${box.description ? ' — ' + box.description : ''}`),
     el('div', { class: 'tile-footer' },
       el('span', {}, `Qty ${item.quantity}`),
+      el('span', { class: 'tile-per-unit' }, `× ${fmtCad(item.perItemValue)}`),
       el('span', { class: 'tile-total' }, fmtCad(itemTotal(item))),
     ),
   );
@@ -89,6 +90,7 @@ function renderCategoryRow({ box, item }) {
       el('div', { class: 'row-name' }, item.name),
       el('div', { class: 'row-meta' }, `Box ${box.number}${box.description ? ' — ' + box.description : ''}`),
     ),
-    el('div', { class: 'row-total' }, fmtCad(itemTotal(item))),
+    el('div', { class: 'item-qty' }, 'Qty ', el('strong', {}, String(item.quantity))),
+    el('div', { class: 'item-value' }, fmtCad(itemTotal(item)), el('span', { class: 'item-per-unit' }, `× ${fmtCad(item.perItemValue)}`)),
   );
 }

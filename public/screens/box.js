@@ -118,6 +118,7 @@ function renderItemRow(box, item) {
   return el('div', { class: 'item-row', onclick: () => navigate({ name: 'item', boxId: box.id, itemId: item.id }) },
     el('div', {},
       el('div', { class: 'item-name' }, item.name),
+      item.category ? el('div', { class: 'item-category' }, item.category) : null,
       item.description ? el('div', { class: 'item-desc' }, item.description) : null,
     ),
     el('div', { class: 'item-qty' }, 'Qty ', el('strong', {}, String(item.quantity))),
@@ -138,6 +139,7 @@ function renderItemTile(box, item) {
     el('div', { class: 'tile-description' }, item.category || item.description || ''),
     el('div', { class: 'tile-footer' },
       el('span', {}, `Qty ${item.quantity}`),
+      el('span', { class: 'tile-per-unit' }, `× ${fmtCad(item.perItemValue)}`),
       el('span', { class: 'tile-total' }, fmtCad(itemTotal(item))),
     ),
   );
