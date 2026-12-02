@@ -1,0 +1,20 @@
+import { state } from './state.js';
+import { renderHome } from './screens/home.js';
+import { renderBox } from './screens/box.js';
+import { renderItem } from './screens/item.js';
+import { renderCategory } from './screens/category.js';
+import { renderNewBox } from './screens/new-box.js';
+import { renderNewItem } from './screens/new-item.js';
+
+// ---------- Router / render ----------
+
+export function render() {
+  const app = document.getElementById('app');
+  app.innerHTML = '';
+  if (state.view.name === 'home') renderHome(app);
+  else if (state.view.name === 'box') renderBox(app);
+  else if (state.view.name === 'item') renderItem(app);
+  else if (state.view.name === 'category') renderCategory(app);
+  else if (state.view.name === 'newBox') renderNewBox(app);
+  else if (state.view.name === 'newItem') renderNewItem(app);
+}

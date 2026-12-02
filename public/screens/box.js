@@ -1,0 +1,120 @@
+import { state } from '../state.js';
+import { el } from '../dom.js';
+import { navigate, goToHome } from '../navigation.js';
+import { getBox, boxTotal, fmtCad, itemTotal } from '../data.js';
+import { renderHeader } from '../header.js';
+import { setViewMode, renderViewToggle } from '../view-toggle.js';
+import { deleteItem, deleteBox } from '../actions.js';
+import { api } from '../api.js';
+import { showToast } from '../toast.js';
+import { render } from '../router.js';
+
+// ---------- Box detail screen ----------
+
+export function renderBox(root) {
+  const box = getBox(state.view.boxId);
+  if (!box) return goToHome();
+
+  const header = renderHeader({
+    title: `Box ${box.number}${box.description ? ' — ' + box.description : ''}`,
+    right: el('button', { class: 'btn btn-primary', onclick: () => navigate({ name: 'newItem', boxId: box.id }) }, '+ Add Item'),
+  });
+
+  const main = el('main', { class: 'main' });
+
+  // --- Box info card (editable) ---
+  const numberInput = el('input', { type: 'number', min: '1', step: '1', value: String(box.number) });
+  const descInput = el('input', { type: 'text', placeholder: 'Describe this box (optional)', value: box.description });
+  const errorEl = el('div', { class: 'error-text' });
+
+  main.append(el('section', { class: 'box-info-card' },
+    el('h2', { class: 'card-title' }, `Edit Box ${box.number}`),
+    el('div', { class: 'form-row' },
+      el('div', { class: 'form-field' }, el('label', {}, 'Number *'), numberInput, errorEl),
+      el('div', { class: 'form-field' }, el('label', {}, 'Description'), descInput),
+    ),
+    el('div', { style: 'margin-top: 16px; display:flex; gap: 10px;' },
+      el('button', { class: 'btn btn-primary', onclick: () => saveBox(box.id, numberInput, descInput, errorEl) }, 'Save box'),
+      el('button', { class: 'btn btn-danger', onclick: () => deleteBox(box.id) }, 'Delete box'),
+    ),
+  ));
+
+  // --- Items section ---
+  main.append(renderItemsSection(box));
+
+  root.append(header, main);
+}
+
+async function saveBox(boxId, numberInput, descInput, errorEl) {
+  const number = Number(numberInput.value);
+  if (!Number.isInteger(number) || number < 1) {
+    errorEl.textContent = 'Box number must be a whole number of at least 1.';
+    return;
+  }
+  try {
+    await api(`/api/boxes/${boxId}`, 'PUT', { number, description: descInput.value.trim() });
+    const box = getBox(boxId);
+    box.number = number;
+    box.description = descInput.value.trim();
+    showToast('Box saved');
+    render();
+  } catch (err) {
+    errorEl.textContent = err.message;
+  }
+}
+
+function renderItemsSection(box) {
+  const mode = state.data.settings.viewMode;
+  const section = el('section', { class: 'items-section' },
+    el('div', { class: 'section-header' },
+      el('div', { class: 'section-title-group' },
+        el('span', { class: 'section-title' }, `Items (${box.items.length})`),
+        renderViewToggle(),
+      ),
+      el('span', { style: 'font-size:14px;color:var(--text-muted)' }, `Total: ${fmtCad(boxTotal(box))}`),
+    ),
+  );
+
+  if (box.items.length === 0) {
+    section.append(el('div', { class: 'empty-state' },
+      'No items in this box yet.', el('br'), 'Click “Add Item” to add some.'));
+  } else if (mode === 'tiles') {
+    const grid = el('div', { class: 'box-grid' });
+    for (const item of box.items) grid.append(renderItemTile(box, item));
+    section.append(grid);
+  } else {
+    const list = el('div', { class: 'item-list' });
+    for (const item of box.items) list.append(renderItemRow(box, item));
+    section.append(list);
+  }
+  return section;
+}
+
+function renderItemRow(box, item) {
+  return el('div', { class: 'item-row', onclick: () => navigate({ name: 'item', boxId: box.id, itemId: item.id }) },
+    el('div', {},
+      el('div', { class: 'item-name' }, item.name),
+      item.description ? el('div', { class: 'item-desc' }, item.description) : null,
+    ),
+    el('div', { class: 'item-qty' }, 'Qty ', el('strong', {}, String(item.quantity))),
+    el('div', { class: 'item-value' }, fmtCad(itemTotal(item)), el('span', { class: 'item-per-unit' }, `× ${fmtCad(item.perItemValue)}`)),
+    el('div', { class: 'item-actions' },
+      el('button', { class: 'btn btn-danger', title: 'Delete item', onclick: (e) => { e.stopPropagation(); deleteItem(box.id, item.id); } }, 'Delete'),
+    ),
+  );
+}
+
+// Item tile for the box screen's items section. Mirrors the category tiles,
+// but shows the item's category instead of its box (the box is already known
+// here). Falls back to the description when an item has no category.
+function renderItemTile(box, item) {
+  return el('div', { class: 'item-tile', onclick: () => navigate({ name: 'item', boxId: box.id, itemId: item.id }) },
+    el('button', { class: 'box-delete-btn', title: 'Delete item', onclick: (e) => { e.stopPropagation(); deleteItem(box.id, item.id); } }, '🗑️'),
+    el('div', { class: 'item-tile-name' }, item.name),
+    el('div', { class: 'tile-description' }, item.category || item.description || ''),
+    el('div', { class: 'tile-footer' },
+      el('span', {}, `Qty ${item.quantity}`),
+      el('span', { class: 'tile-total' }, fmtCad(itemTotal(item))),
+    ),
+  );
+}
