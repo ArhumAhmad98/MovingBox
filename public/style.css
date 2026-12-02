@@ -601,7 +601,7 @@ input[type="text"]:focus, input[type="number"]:focus {
 
 .item-row {
   display: grid;
-  grid-template-columns: minmax(180px, 1.4fr) auto auto auto;
+  grid-template-columns: minmax(180px, 1.4fr) auto auto auto auto;
   align-items: center;
   gap: 14px;
   background: var(--surface);
@@ -624,6 +624,15 @@ input[type="text"]:focus, input[type="number"]:focus {
 .item-per-unit { display: block; font-size: 12px; color: var(--text-muted); font-weight: 400; }
 
 .item-actions { display: flex; align-items: center; gap: 6px; }
+
+/* Amazon detail page link (tile item name, or small link on list rows) */
+.amazon-link {
+  color: var(--accent);
+  text-decoration: none;
+}
+.amazon-link:hover { text-decoration: underline; }
+.item-row > .amazon-link,
+.category-row > .amazon-link { font-size: 13px; font-weight: 600; }
 
 /* Item tiles (on box screen) — same look as the category/box tiles. */
 .item-tile {

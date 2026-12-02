@@ -2,6 +2,7 @@ import { state } from '../state.js';
 import { el } from '../dom.js';
 import { navigate, goToHome } from '../navigation.js';
 import { getBox, boxTotal, fmtCad, itemTotal } from '../data.js';
+import { renderAmazonLink } from '../amazon.js';
 import { renderHeader } from '../header.js';
 import { setViewMode, renderViewToggle } from '../view-toggle.js';
 import { getSort, setSort, sortBy, renderSortControl } from '../sort.js';
@@ -121,6 +122,7 @@ function renderItemRow(box, item) {
       item.category ? el('div', { class: 'item-category' }, item.category) : null,
       item.description ? el('div', { class: 'item-desc' }, item.description) : null,
     ),
+    renderAmazonLink(item),
     el('div', { class: 'item-qty' }, 'Qty ', el('strong', {}, String(item.quantity))),
     el('div', { class: 'item-value' }, fmtCad(itemTotal(item)), el('span', { class: 'item-per-unit' }, `× ${fmtCad(item.perItemValue)}`)),
     el('div', { class: 'item-actions' },
@@ -133,9 +135,10 @@ function renderItemRow(box, item) {
 // but shows the item's category instead of its box (the box is already known
 // here). Falls back to the description when an item has no category.
 function renderItemTile(box, item) {
+  const name = renderAmazonLink(item, item.name) || item.name;
   return el('div', { class: 'item-tile', onclick: () => navigate({ name: 'item', boxId: box.id, itemId: item.id }) },
     el('button', { class: 'box-delete-btn', title: 'Delete item', onclick: (e) => { e.stopPropagation(); deleteItem(box.id, item.id); } }, '🗑️'),
-    el('div', { class: 'item-tile-name' }, item.name),
+    el('div', { class: 'item-tile-name' }, name),
     el('div', { class: 'tile-description' }, item.category || item.description || ''),
     el('div', { class: 'tile-footer' },
       el('span', {}, `Qty ${item.quantity}`),

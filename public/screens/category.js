@@ -2,6 +2,7 @@ import { state } from '../state.js';
 import { el } from '../dom.js';
 import { navigate } from '../navigation.js';
 import { itemTotal, fmtCad } from '../data.js';
+import { renderAmazonLink } from '../amazon.js';
 import { renderHeader } from '../header.js';
 import { renderViewToggle } from '../view-toggle.js';
 import { getSort, setSort, sortBy, renderSortControl } from '../sort.js';
@@ -73,8 +74,9 @@ export function renderCategory(root) {
 }
 
 function renderCategoryTile({ box, item }) {
+  const name = renderAmazonLink(item, item.name) || item.name;
   return el('div', { class: 'category-tile', onclick: () => navigate({ name: 'item', boxId: box.id, itemId: item.id }) },
-    el('div', { class: 'category-tile-name' }, item.name),
+    el('div', { class: 'category-tile-name' }, name),
     el('div', { class: 'tile-description' }, `Box ${box.number}${box.description ? ' — ' + box.description : ''}`),
     el('div', { class: 'tile-footer' },
       el('span', {}, `Qty ${item.quantity}`),
@@ -92,5 +94,6 @@ function renderCategoryRow({ box, item }) {
     ),
     el('div', { class: 'item-qty' }, 'Qty ', el('strong', {}, String(item.quantity))),
     el('div', { class: 'item-value' }, fmtCad(itemTotal(item)), el('span', { class: 'item-per-unit' }, `× ${fmtCad(item.perItemValue)}`)),
+    renderAmazonLink(item),
   );
 }
