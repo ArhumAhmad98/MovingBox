@@ -5,7 +5,7 @@ import { getBox, getItem, itemTotal, fmtCad } from '../data.js';
 import { renderHeader } from '../header.js';
 import { renderCategoryField } from '../category-field.js';
 import { wireQuantityStepper } from '../quantity-stepper.js';
-import { deleteItem } from '../actions.js';
+import { deleteItem, moveItem } from '../actions.js';
 import { api } from '../api.js';
 import { showToast } from '../toast.js';
 import { render } from '../router.js';
@@ -70,6 +70,7 @@ export function renderItem(root) {
     errorEl,
     el('div', { style: 'margin-top: 18px; display:flex; gap: 10px;' },
       el('button', { class: 'btn btn-primary', onclick: () => saveItem(box.id, item.id, nameInput, categoryInput, qtyInput, valInput, descInput, asinInput, errorEl) }, 'Save item'),
+      el('button', { class: 'btn btn-secondary', title: 'Move this item (or part of it) into another box', onclick: () => moveItem(box.id, item.id) }, 'Move to other box'),
       el('button', { class: 'btn btn-danger', onclick: () => deleteItem(box.id, item.id) }, 'Delete item'),
     ),
   ));

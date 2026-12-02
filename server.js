@@ -123,6 +123,15 @@ function itemTotal(item) {
   return Math.round(item.quantity * item.perItemValue * 100) / 100;
 }
 
+// Two items are considered the same when their names and per-item values match,
+// or when they share a non-empty ASIN (an ASIN uniquely identifies a product
+// regardless of how it was named).
+function isSameItem(a, b) {
+  const sameNameValue = a.name === b.name && a.perItemValue === b.perItemValue;
+  const sameAsin = a.asin !== '' && a.asin === b.asin;
+  return sameNameValue || sameAsin;
+}
+
 function withTotals(box) {
   return {
     ...box,
@@ -273,7 +282,7 @@ function handleApi(req, res) {
       }
 
       // POST /api/boxes/:id/items
-      if (req.method === 'POST' && pathParts[0] === 'api' && pathParts[1] === 'boxes' && pathParts[2] !== undefined && pathParts[3] === 'items') {
+      if (req.method === 'POST' && pathParts[0] === 'api' && pathParts[1] === 'boxes' && pathParts[2] !== undefined && pathParts[3] === 'items' && pathParts.length === 4) {
         const body = await readBody(req);
         const data = loadData();
         const box = data.boxes.find((b) => b.id === pathParts[2]);
@@ -316,6 +325,60 @@ function handleApi(req, res) {
         item.category = v.category;
         saveData(data);
         sendJson(res, 200, { ...item, totalValue: itemTotal(item) });
+        return;
+      }
+
+      // POST /api/boxes/:id/items/:itemId/move
+      if (req.method === 'POST' && pathParts[0] === 'api' && pathParts[1] === 'boxes' && pathParts[3] === 'items' && pathParts.length === 6) {
+        const body = await readBody(req);
+        const data = loadData();
+        const fromBox = data.boxes.find((b) => b.id === pathParts[2]);
+        if (!fromBox) return sendJson(res, 404, { error: 'Box not found' });
+        const item = fromBox.items.find((i) => i.id === pathParts[4]);
+        if (!item) return sendJson(res, 404, { error: 'Item not found' });
+
+        const toBox = data.boxes.find((b) => b.id === body.toBoxId);
+        if (!toBox) return sendJson(res, 404, { error: 'Target box not found' });
+        if (toBox.id === fromBox.id) return sendJson(res, 400, { error: 'Cannot move an item into its own box.' });
+
+        const quantity = Number(body.quantity);
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > item.quantity) {
+          return sendJson(res, 400, { error: `Quantity must be a whole number between 1 and ${item.quantity}.` });
+        }
+
+        const combine = body.combine === true;
+        // If the target box already has the same item (same name + value, or
+        // same ASIN) and the user chose to combine, merge into it. The combined
+        // item keeps the larger per-item value of the two.
+        const match = toBox.items.find((i) => isSameItem(i, item));
+        let combined = false;
+        if (match && combine) {
+          match.quantity += quantity;
+          if (item.perItemValue > match.perItemValue) match.perItemValue = item.perItemValue;
+          combined = true;
+        } else {
+          toBox.items.push({
+            id: crypto.randomUUID(),
+            name: item.name,
+            quantity,
+            perItemValue: item.perItemValue,
+            description: item.description,
+            asin: item.asin,
+            category: item.category,
+          });
+        }
+
+        // Remove the moved quantity from the source box (delete the item if
+        // nothing is left).
+        if (item.quantity === quantity) {
+          const idx = fromBox.items.findIndex((i) => i.id === item.id);
+          fromBox.items.splice(idx, 1);
+        } else {
+          item.quantity -= quantity;
+        }
+
+        saveData(data);
+        sendJson(res, 200, { ok: true, moved: quantity, combined });
         return;
       }
 

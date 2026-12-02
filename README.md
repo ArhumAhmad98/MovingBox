@@ -9,6 +9,7 @@ A local web app to track what's in each of your moving boxes.
 - **Categories** — group items under a category; the search bar lists matching items and categories in separate sections, and clicking a category opens a page showing all its items with their boxes (tiles or list view)
 - **View modes** — tiles or list on the home screen (boxes), box detail screen (items), and category page; preference is saved. On the home screen, boxes show their number as a small badge with the description as the main text
 - **Navigation** — back arrow and home button on every sub-screen; the item edit screen also shows clickable chips for the item's box and category, jumping straight to their screens
+- **Move** — from an item's page, move it (or part of it) into another box. If the destination already contains the same item (same name and per-item value, or same ASIN), you're asked whether to combine them into one (the combined item keeps the larger per-item value) or keep them as separate entries
 - **Delete** — boxes and items can be deleted (with confirmation)
 - **Dark mode** — toggle in the header; preference is saved with your data
 - **Save / load moves** — export all boxes and items to a JSON file, or import one back (merge or replace); handy for moving data between machines or app versions
@@ -116,4 +117,5 @@ A plain `data.json` file is also accepted on import (extra fields like `id` and 
 | DELETE | `/api/boxes/:id` | Delete box + its items |
 | POST | `/api/boxes/:id/items` | Add item |
 | PUT | `/api/boxes/:id/items/:itemId` | Update item |
+| POST | `/api/boxes/:id/items/:itemId/move` | Move an item (or part of it) into another box (`toBoxId`, `quantity`, `combine`) |
 | DELETE | `/api/boxes/:id/items/:itemId` | Delete item |
