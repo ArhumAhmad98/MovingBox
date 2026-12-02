@@ -60,5 +60,5 @@ export function boxTotal(box) {
   return Math.round(box.items.reduce((sum, i) => sum + itemTotal(i), 0) * 100) / 100;
 }
 
-const CAD_FORMAT = new Intl.NumberFormat('ca-CA', { style: 'currency', currency: 'CAD' });
+const CAD_FORMAT = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' });
 export function fmtCad(value) { return CAD_FORMAT.format(Number(value) || 0); }
