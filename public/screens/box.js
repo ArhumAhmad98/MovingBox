@@ -4,10 +4,28 @@ import { navigate, goToHome } from '../navigation.js';
 import { getBox, boxTotal, fmtCad, itemTotal } from '../data.js';
 import { renderHeader } from '../header.js';
 import { setViewMode, renderViewToggle } from '../view-toggle.js';
+import { getSort, setSort, sortBy, renderSortControl } from '../sort.js';
 import { deleteItem, deleteBox } from '../actions.js';
 import { api } from '../api.js';
 import { showToast } from '../toast.js';
 import { render } from '../router.js';
+
+// Sort options for the items on a box.
+const ITEM_SORT_OPTIONS = [
+  { value: 'name', label: 'Name' },
+  { value: 'quantity', label: 'Quantity' },
+  { value: 'category', label: 'Category' },
+  { value: 'perItemValue', label: 'Item value' },
+  { value: 'totalValue', label: 'Total value' },
+];
+
+const ITEM_SORT_VALUES = {
+  name: (item) => item.name,
+  quantity: (item) => item.quantity,
+  category: (item) => item.category || '',
+  perItemValue: (item) => item.perItemValue,
+  totalValue: (item) => itemTotal(item),
+};
 
 // ---------- Box detail screen ----------
 
@@ -65,26 +83,32 @@ async function saveBox(boxId, numberInput, descInput, errorEl) {
 
 function renderItemsSection(box) {
   const mode = state.data.settings.viewMode;
+  const sort = getSort('box');
+  const items = sortBy(box.items, ITEM_SORT_VALUES[sort.key], sort.dir);
+
   const section = el('section', { class: 'items-section' },
     el('div', { class: 'section-header' },
       el('div', { class: 'section-title-group' },
         el('span', { class: 'section-title' }, `Items (${box.items.length})`),
         renderViewToggle(),
+        items.length > 0
+          ? renderSortControl({ options: ITEM_SORT_OPTIONS, key: sort.key, dir: sort.dir, onChange: (key, dir) => setSort('box', key, dir) })
+          : null,
       ),
       el('span', { style: 'font-size:14px;color:var(--text-muted)' }, `Total: ${fmtCad(boxTotal(box))}`),
     ),
   );
 
-  if (box.items.length === 0) {
+  if (items.length === 0) {
     section.append(el('div', { class: 'empty-state' },
       'No items in this box yet.', el('br'), 'Click “Add Item” to add some.'));
   } else if (mode === 'tiles') {
     const grid = el('div', { class: 'box-grid' });
-    for (const item of box.items) grid.append(renderItemTile(box, item));
+    for (const item of items) grid.append(renderItemTile(box, item));
     section.append(grid);
   } else {
     const list = el('div', { class: 'item-list' });
-    for (const item of box.items) list.append(renderItemRow(box, item));
+    for (const item of items) list.append(renderItemRow(box, item));
     section.append(list);
   }
   return section;

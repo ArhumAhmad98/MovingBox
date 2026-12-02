@@ -4,14 +4,32 @@ import { navigate } from '../navigation.js';
 import { boxTotal, fmtCad } from '../data.js';
 import { renderSearchBar } from '../search-bar.js';
 import { setViewMode, renderViewToggle } from '../view-toggle.js';
+import { getSort, setSort, sortBy, renderSortControl } from '../sort.js';
 import { renderMoveControls } from '../moves.js';
 import { renderThemeToggle } from '../theme.js';
 import { deleteBox } from '../actions.js';
+
+// Sort options for the home screen (boxes).
+const BOX_SORT_OPTIONS = [
+  { value: 'number', label: 'Box #' },
+  { value: 'description', label: 'Description' },
+  { value: 'itemCount', label: 'Total items' },
+  { value: 'totalValue', label: 'Total value' },
+];
+
+const BOX_SORT_VALUES = {
+  number: (box) => box.number,
+  description: (box) => box.description || '',
+  itemCount: (box) => box.items.length,
+  totalValue: (box) => boxTotal(box),
+};
 
 // ---------- Home screen ----------
 
 export function renderHome(root) {
   const mode = state.data.settings.viewMode;
+  const sort = getSort('home');
+  const boxes = sortBy(state.data.boxes, BOX_SORT_VALUES[sort.key], sort.dir);
 
   const header = el('header', { class: 'site-header' },
     el('div', { class: 'header-left' },
@@ -20,6 +38,9 @@ export function renderHome(root) {
     el('div', { class: 'header-center' }, renderSearchBar()),
     el('div', { class: 'header-right' },
       renderViewToggle(),
+      boxes.length > 0
+        ? renderSortControl({ options: BOX_SORT_OPTIONS, key: sort.key, dir: sort.dir, onChange: (key, dir) => setSort('home', key, dir) })
+        : null,
       el('button', { class: 'btn btn-primary', onclick: () => navigate({ name: 'newBox' }) }, '+ New Box'),
       renderMoveControls(),
       renderThemeToggle()),
@@ -27,7 +48,7 @@ export function renderHome(root) {
 
   const main = el('main', { class: 'main' });
 
-  if (state.data.boxes.length === 0) {
+  if (boxes.length === 0) {
     main.append(el('div', { class: 'empty-state' },
       el('div', { class: 'big' }, '📦'),
       'No boxes yet.',
@@ -35,11 +56,11 @@ export function renderHome(root) {
       'Click “New Box” to get started.'));
   } else if (mode === 'tiles') {
     const grid = el('div', { class: 'box-grid' });
-    for (const box of state.data.boxes) grid.append(renderBoxTile(box));
+    for (const box of boxes) grid.append(renderBoxTile(box));
     main.append(grid);
   } else {
     const list = el('div', { class: 'box-list' });
-    for (const box of state.data.boxes) list.append(renderBoxRow(box));
+    for (const box of boxes) list.append(renderBoxRow(box));
     main.append(list);
   }
 

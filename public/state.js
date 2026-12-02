@@ -5,4 +5,11 @@ export const state = {
   // {name:'box', boxId} | {name:'item', boxId, itemId} | {name:'newBox'} | {name:'newItem', boxId} | {name:'category', categoryId}
   view: { name: 'home' },
   historyStack: [],
+  // Per-screen sort selection. In-memory only (not persisted to data.json),
+  // so it resets to the default on reload.
+  sort: {
+    home: { key: 'number', dir: 'asc' },
+    box: { key: 'name', dir: 'asc' },
+    category: { key: 'name', dir: 'asc' },
+  },
 };

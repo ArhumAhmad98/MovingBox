@@ -276,6 +276,36 @@ html, body {
 }
 .view-toggle button.active { background: var(--accent-soft); color: var(--accent); }
 
+/* Sort control: dropdown of sort options + asc/desc toggle. */
+.sort-control { display: inline-flex; align-items: center; gap: 6px; }
+.sort-select {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sort-select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.sort-dir-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sort-dir-btn:hover { background: var(--bg); color: var(--text); }
+
 .box-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

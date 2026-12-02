@@ -4,6 +4,25 @@ import { navigate } from '../navigation.js';
 import { itemTotal, fmtCad } from '../data.js';
 import { renderHeader } from '../header.js';
 import { renderViewToggle } from '../view-toggle.js';
+import { getSort, setSort, sortBy, renderSortControl } from '../sort.js';
+
+// Sort options for the category screen: same as the box screen's item sort,
+// but with "box number" in place of "category".
+const CATEGORY_SORT_OPTIONS = [
+  { value: 'name', label: 'Name' },
+  { value: 'quantity', label: 'Quantity' },
+  { value: 'boxNumber', label: 'Box #' },
+  { value: 'perItemValue', label: 'Item value' },
+  { value: 'totalValue', label: 'Total value' },
+];
+
+const CATEGORY_SORT_VALUES = {
+  name: (entry) => entry.item.name,
+  quantity: (entry) => entry.item.quantity,
+  boxNumber: (entry) => entry.box.number,
+  perItemValue: (entry) => entry.item.perItemValue,
+  totalValue: (entry) => itemTotal(entry.item),
+};
 
 // ---------- Category screen ----------
 
@@ -12,18 +31,26 @@ import { renderViewToggle } from '../view-toggle.js';
 export function renderCategory(root) {
   const category = state.view.categoryId;
 
-  const entries = [];
+  const allEntries = [];
   for (const box of state.data.boxes) {
     for (const item of box.items) {
-      if (item.category === category) entries.push({ box, item });
+      if (item.category === category) allEntries.push({ box, item });
     }
   }
+
+  const sort = getSort('category');
+  const entries = sortBy(allEntries, CATEGORY_SORT_VALUES[sort.key], sort.dir);
 
   const mode = state.data.settings.viewMode;
 
   const header = renderHeader({
     title: `Category: ${category}`,
-    right: renderViewToggle(),
+    right: [
+      renderViewToggle(),
+      entries.length > 0
+        ? renderSortControl({ options: CATEGORY_SORT_OPTIONS, key: sort.key, dir: sort.dir, onChange: (key, dir) => setSort('category', key, dir) })
+        : null,
+    ],
   });
 
   const main = el('main', { class: 'main' });

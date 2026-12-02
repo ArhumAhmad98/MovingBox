@@ -8,6 +8,7 @@ import { renderThemeToggle } from './theme.js';
 // ---------- Header ----------
 
 export function renderHeader({ title, right }) {
+  const rightNodes = Array.isArray(right) ? right : [right];
   return el('header', { class: 'site-header' },
     el('div', { class: 'header-left' },
       el('button', { class: 'home-btn', title: 'Go to home screen', onclick: goToHome },
@@ -21,6 +22,6 @@ export function renderHeader({ title, right }) {
       title ? el('span', { class: 'header-title' }, title) : null,
     ),
     el('div', { class: 'header-center' }, renderSearchBar()),
-    el('div', { class: 'header-right' }, right || el('div'), renderMoveControls(), renderThemeToggle()),
+    el('div', { class: 'header-right' }, ...rightNodes, renderMoveControls(), renderThemeToggle()),
   );
 }
