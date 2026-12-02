@@ -415,6 +415,25 @@ html, body {
   min-width: 0;
   padding-right: 36px; /* keep clear of the delete button */
 }
+
+/* Clickable subtitles on item tiles/rows: the item's category (box screen)
+or its box number (category screen). Styled to look like plain subtitle
+text; hovering makes it slightly lighter and underlined. */
+.subtitle-link {
+  display: block;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: var(--text-muted);
+  text-align: left;
+  cursor: pointer;
+}
+.subtitle-link:hover {
+  color: color-mix(in srgb, var(--text-muted) 60%, var(--text) 40%);
+  text-decoration: underline;
+}
 .tile-footer {
   display: flex;
   justify-content: space-between;
