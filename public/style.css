@@ -39,7 +39,8 @@
 
 [data-theme='dark'] .btn-danger:hover { background: rgba(240, 82, 82, 0.3); }
 [data-theme='dark'] .box-row:hover,
-[data-theme='dark'] .item-row:hover { border-color: #3a4152; }
+[data-theme='dark'] .item-row:hover,
+[data-theme='dark'] .search-row:hover { border-color: #3a4152; }
 [data-theme='dark'] .total-value-display { background: #14171e; }
 [data-theme='dark'] .toast { background: #2a2f3d; color: var(--text); }
 
@@ -219,6 +220,37 @@ html, body {
   color: var(--text-muted);
   padding: 6px 10px 4px;
 }
+
+/* ---------------- Search results screen (Enter in the search bar) ---------------- */
+
+.search-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.search-section-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  padding: 0 4px;
+}
+
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 12px 16px;
+  cursor: pointer;
+}
+.search-row:hover { border-color: #c9cdd6; }
 
 /* ---------------- Buttons ---------------- */
 

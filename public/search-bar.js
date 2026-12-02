@@ -1,7 +1,7 @@
 import { state } from './state.js';
 import { el } from './dom.js';
 import { navigate } from './navigation.js';
-import { getCategories, categoryItemCount } from './data.js';
+import { getCategories, categoryItemCount, searchBoxes, searchItems } from './data.js';
 
 // ---------- Search bar (centre of the navbar) ----------
 
@@ -28,6 +28,13 @@ export function renderSearchBar() {
   }, '×');
   const dropdown = el('div', { class: 'search-dropdown' });
 
+  // Restore the active query on the search results screen so the user can
+  // refine it and press Enter again.
+  if (state.view.name === 'search' && state.view.query) {
+    input.value = state.view.query;
+    syncHasText(bar, input);
+  }
+
   bar.append(iconBtn, input, clearBtn, dropdown);
 
   let debounceTimer = null;
@@ -38,6 +45,10 @@ export function renderSearchBar() {
   });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') collapseSearch(bar);
+    // Enter opens the full search results screen for the current query.
+    else if (e.key === 'Enter' && input.value.trim() !== '') {
+      navigate({ name: 'search', query: input.value.trim() });
+    }
   });
 
   return bar;
@@ -71,25 +82,6 @@ export function collapseSearch(bar) {
     dropdown.classList.remove('visible');
     dropdown.innerHTML = '';
   }
-}
-
-// Boxes match on their description only (the number is not searchable).
-function searchBoxes(query) {
-  return state.data.boxes.filter((box) => box.description.toLowerCase().includes(query));
-}
-
-// Every (box, item) entry is its own result, so the same item stored in
-// multiple boxes shows up once per box.
-function searchItems(query) {
-  const results = [];
-  for (const box of state.data.boxes) {
-    for (const item of box.items) {
-      if (item.name.toLowerCase().includes(query) || item.asin.toLowerCase().includes(query)) {
-        results.push({ box, item });
-      }
-    }
-  }
-  return results;
 }
 
 export function updateSearchResults(input, bar) {

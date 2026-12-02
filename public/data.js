@@ -30,6 +30,28 @@ export function categoryItemCount(name) {
   return count;
 }
 
+// Search matching, shared by the search bar dropdown and the full search
+// results screen.
+
+// Boxes match on their description only (the number is not searchable).
+export function searchBoxes(query) {
+  return state.data.boxes.filter((box) => box.description.toLowerCase().includes(query));
+}
+
+// Every (box, item) entry is its own result, so the same item stored in
+// multiple boxes shows up once per box.
+export function searchItems(query) {
+  const results = [];
+  for (const box of state.data.boxes) {
+    for (const item of box.items) {
+      if (item.name.toLowerCase().includes(query) || item.asin.toLowerCase().includes(query)) {
+        results.push({ box, item });
+      }
+    }
+  }
+  return results;
+}
+
 export function itemTotal(item) {
   return Math.round(item.quantity * item.perItemValue * 100) / 100;
 }
