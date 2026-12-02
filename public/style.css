@@ -398,10 +398,8 @@ html, body {
 }
 .tile-description {
   margin-top: 6px;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--text);
+  font-size: 13px;
+  color: var(--text-muted);
   min-height: 20px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -410,6 +408,9 @@ html, body {
 .box-tile .tile-description {
   margin-top: 0;
   font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text);
   flex: 1;
   min-width: 0;
   padding-right: 36px; /* keep clear of the delete button */
