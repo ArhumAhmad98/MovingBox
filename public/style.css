@@ -684,6 +684,41 @@ like plain monospace text; hovering makes it lighter and underlined. */
   text-overflow: ellipsis;
 }
 
+/* ---------------- Add tracking number screen ---------------- */
+
+.tracking-pick-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.tracking-pick-search { flex: 1; min-width: 200px; }
+.select-all-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+.select-all-label input { width: 16px; height: 16px; accent-color: var(--accent); }
+.tracking-pick-count { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+
+.tracking-pick-row { cursor: pointer; }
+.tracking-pick-row input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+.already-added-badge {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
 /* ---------------- Item list (on box screen) ---------------- */
 
 .items-section { margin-top: 24px; }

@@ -42,6 +42,7 @@ export function renderHome(root) {
         ? renderSortControl({ options: BOX_SORT_OPTIONS, key: sort.key, dir: sort.dir, onChange: (key, dir) => setSort('home', key, dir) })
         : null,
       el('button', { class: 'btn btn-primary', onclick: () => navigate({ name: 'newBox' }) }, '+ New Box'),
+      el('button', { class: 'btn btn-primary', onclick: () => navigate({ name: 'newTracking' }) }, '+ Add Tracking Number'),
       renderMoveControls(),
       renderThemeToggle()),
   );

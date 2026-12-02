@@ -61,6 +61,22 @@ export function searchItems(query) {
   return results;
 }
 
+// For the "add tracking number" screen: match boxes by their number,
+// description, or anything inside them (item names, descriptions, ASINs).
+export function searchBoxesByNumberOrContents(query) {
+  const q = String(query ?? '').trim().toLowerCase();
+  if (!q) return state.data.boxes;
+  return state.data.boxes.filter((box) => {
+    if (String(box.number).includes(q)) return true;
+    if ((box.description || '').toLowerCase().includes(q)) return true;
+    return box.items.some(
+      (item) => item.name.toLowerCase().includes(q)
+        || (item.description || '').toLowerCase().includes(q)
+        || item.asin.toLowerCase().includes(q),
+    );
+  });
+}
+
 export function itemTotal(item) {
   return Math.round(item.quantity * item.perItemValue * 100) / 100;
 }

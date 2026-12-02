@@ -2,7 +2,7 @@
 // import a single binding and mutate it (ESM bindings cannot be reassigned).
 export const state = {
   data: null, // { settings: { viewMode, theme }, boxes: [...] }
-  // {name:'box', boxId} | {name:'item', boxId, itemId} | {name:'newBox'} | {name:'newItem', boxId} | {name:'category', categoryId} | {name:'tracking', trackingNumber} | {name:'search', query}
+  // {name:'box', boxId} | {name:'item', boxId, itemId} | {name:'newBox'} | {name:'newItem', boxId} | {name:'category', categoryId} | {name:'tracking', trackingNumber} | {name:'newTracking'} | {name:'search', query}
   view: { name: 'home' },
   historyStack: [],
   // Per-screen sort selection. In-memory only (not persisted to data.json),
