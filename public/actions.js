@@ -1,7 +1,7 @@
 import { state } from './state.js';
 import { api } from './api.js';
 import { showToast } from './toast.js';
-import { getBox, getItem, fmtCad } from './data.js';
+import { getBox, getItem, fmtCad, getTrackingNumbers } from './data.js';
 import { goToHome } from './navigation.js';
 import { render } from './router.js';
 import { el } from './dom.js';
@@ -31,6 +31,39 @@ export async function deleteBox(boxId) {
     state.data.boxes = state.data.boxes.filter((b) => b.id !== boxId);
     showToast('Box deleted');
     goToHome();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+// Add a tracking number to a box. The same number may be tracked by several
+// boxes; duplicates within one box are rejected by the server.
+export async function addTrackingNumber(boxId, number) {
+  const box = getBox(boxId);
+  if (!box) return;
+  const trimmed = String(number).trim();
+  if (trimmed === '') return;
+  try {
+    await api(`/api/boxes/${boxId}/tracking-numbers`, 'POST', { number: trimmed });
+    const updated = getBox(boxId);
+    updated.trackingNumbers.push(trimmed);
+    showToast('Tracking number added');
+    render();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+export async function removeTrackingNumber(boxId, number) {
+  const box = getBox(boxId);
+  if (!box || !getTrackingNumbers(box).includes(number)) return;
+  if (!confirm(`Remove tracking number "${number}" from box ${box.number}?`)) return;
+  try {
+    await api(`/api/boxes/${boxId}/tracking-numbers`, 'DELETE', { number });
+    const updated = getBox(boxId);
+    updated.trackingNumbers = updated.trackingNumbers.filter((n) => n !== number);
+    showToast('Tracking number removed');
+    render();
   } catch (err) {
     showToast(err.message, true);
   }

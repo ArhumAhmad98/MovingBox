@@ -5,10 +5,11 @@ A local web app to track what's in each of your moving boxes.
 ## Features
 
 - **Boxes** — numbered (default = largest current number + 1), with an editable description
+- **Tracking numbers** — add a tracking number when creating a box or later from the box's page; the same number can be tracked by multiple boxes. Clicking a tracking number (on the box's page, or in the home list view) opens a page showing every box that tracks it. In the home list view, each box shows its tracking numbers under the description (tile view does not show them)
 - **Items** — name, optional category (live-search dropdown of existing categories), quantity (with − / + buttons and typing), per-item value (CAD), auto-calculated total value, optional description and Amazon ASIN
 - **Categories** — group items under a category; the search bar lists matching boxes (by description), items, and categories in separate sections, and clicking a category opens a page showing all its items with their boxes (tiles or list view)
 - **Search results screen** — press Enter in the search bar to open a full screen of all matches, grouped into Boxes / Items / Categories sections; clicking a result navigates to its detail screen
-- **View modes** — tiles or list on the home screen (boxes), box detail screen (items), and category page; preference is saved. On the home screen, boxes show their number as a small badge with the description as the main text
+- **View modes** — tiles or list on the home screen (boxes), box detail screen (items), category page, and tracking number page; preference is saved. On the home screen, boxes show their number as a small badge with the description as the main text
 - **Navigation** — back arrow and home button on every sub-screen; the item edit screen also shows clickable chips for the item's box and category, jumping straight to their screens. On the box and category screens (tiles or list view), the subtitle under each item — its category or its box number — is also clickable and jumps to that category's or box's screen
 - **Move** — from an item's page, move it (or part of it) into another box. If the destination already contains the same item (same name and per-item value, or same ASIN), you're asked whether to combine them into one (the combined item keeps the larger per-item value) or keep them as separate entries
 - **Delete** — boxes and items can be deleted (with confirmation)
@@ -49,6 +50,7 @@ Your data travels with the folder — nothing is stored in the browser.
       "id": "...",
       "number": 1,
       "description": "Kitchen",
+      "trackingNumbers": ["1Z999AA10123456784"],
       "items": [
         {
           "id": "...",
@@ -116,6 +118,8 @@ A plain `data.json` file is also accepted on import (extra fields like `id` and 
 | POST | `/api/boxes` | Create box |
 | PUT | `/api/boxes/:id` | Update box |
 | DELETE | `/api/boxes/:id` | Delete box + its items |
+| POST | `/api/boxes/:id/tracking-numbers` | Add tracking number to box (`number`) — 409 if already on the box |
+| DELETE | `/api/boxes/:id/tracking-numbers` | Remove tracking number from box (`number`) |
 | POST | `/api/boxes/:id/items` | Add item |
 | PUT | `/api/boxes/:id/items/:itemId` | Update item |
 | POST | `/api/boxes/:id/items/:itemId/move` | Move an item (or part of it) into another box (`toBoxId`, `quantity`, `combine`) |

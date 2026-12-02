@@ -6,7 +6,8 @@ import { renderAmazonLink } from '../amazon.js';
 import { renderHeader } from '../header.js';
 import { setViewMode, renderViewToggle } from '../view-toggle.js';
 import { getSort, setSort, sortBy, renderSortControl } from '../sort.js';
-import { deleteItem, deleteBox } from '../actions.js';
+import { deleteItem, deleteBox, addTrackingNumber, removeTrackingNumber } from '../actions.js';
+import { getTrackingNumbers } from '../data.js';
 import { api } from '../api.js';
 import { showToast } from '../toast.js';
 import { render } from '../router.js';
@@ -58,10 +59,46 @@ export function renderBox(root) {
     ),
   ));
 
+  // --- Tracking numbers section ---
+  main.append(renderTrackingNumbersSection(box));
+
   // --- Items section ---
   main.append(renderItemsSection(box));
 
   root.append(header, main);
+}
+
+function renderTrackingNumbersSection(box) {
+  const numbers = getTrackingNumbers(box);
+  const input = el('input', { type: 'text', placeholder: 'Add a tracking number (optional)' });
+  const errorEl = el('div', { class: 'error-text' });
+
+  const section = el('section', { class: 'tracking-section' },
+    el('div', { class: 'section-header' },
+      el('span', { class: 'section-title' }, `Tracking numbers (${numbers.length})`),
+    ),
+    el('div', { class: 'form-row' },
+      el('div', { class: 'form-field' }, input, errorEl),
+      el('div', { style: 'align-self:flex-end' },
+        el('button', { class: 'btn btn-primary', onclick: () => addTrackingNumber(box.id, input.value) }, 'Add')),
+    ),
+  );
+
+  if (numbers.length > 0) {
+    const list = el('div', { class: 'tracking-list' });
+    for (const n of numbers) {
+      list.append(el('div', { class: 'tracking-row' },
+        // Clickable: jumps to the tracking number's page, which lists every
+        // box that tracks this number.
+        el('button', { class: 'tracking-number tracking-number-link', title: `View boxes tracked by ${n}`, onclick: () => navigate({ name: 'tracking', trackingNumber: n }) }, n),
+        el('button', { class: 'btn btn-danger', title: 'Remove tracking number', onclick: () => removeTrackingNumber(box.id, n) }, 'Remove'),
+      ));
+    }
+    section.append(list);
+  } else {
+    section.append(el('div', { class: 'tracking-empty' }, 'No tracking numbers yet.'));
+  }
+  return section;
 }
 
 async function saveBox(boxId, numberInput, descInput, errorEl) {

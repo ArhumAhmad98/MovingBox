@@ -636,6 +636,89 @@ input[type="text"]:focus, input[type="number"]:focus {
   text-align: center;
 }
 
+/* ---------------- Tracking numbers (box screen) ---------------- */
+
+.tracking-section { margin-top: 24px; }
+.tracking-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.tracking-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.tracking-number {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tracking-empty { color: var(--text-muted); font-size: 13px; margin-top: 12px; }
+
+/* Clickable tracking numbers (box screen and home list view): styled to look
+like plain monospace text; hovering makes it lighter and underlined. */
+.tracking-number-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.tracking-number-link:hover {
+  color: color-mix(in srgb, var(--text-muted) 60%, var(--text) 40%);
+  text-decoration: underline;
+}
+
+/* Tracking numbers in the home list view (list only, not tiles) */
+.row-meta.tracking-numbers {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------------- Add tracking number screen ---------------- */
+
+.tracking-pick-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.tracking-pick-search { flex: 1; min-width: 200px; }
+.select-all-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+.select-all-label input { width: 16px; height: 16px; accent-color: var(--accent); }
+.tracking-pick-count { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+
+.tracking-pick-row { cursor: pointer; }
+.tracking-pick-row input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+.already-added-badge {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
 /* ---------------- Item list (on box screen) ---------------- */
 
 .items-section { margin-top: 24px; }

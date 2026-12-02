@@ -17,6 +17,7 @@ export function renderNewBox(root) {
 
   const numberInput = el('input', { type: 'number', min: '1', step: '1', value: String(defaultNumber) });
   const descInput = el('input', { type: 'text', placeholder: 'Describe this box (optional)' });
+  const tnInput = el('input', { type: 'text', placeholder: 'Tracking number (optional)' });
   const errorEl = el('div', { class: 'error-text' });
 
   main.append(el('section', { class: 'box-info-card' },
@@ -25,8 +26,11 @@ export function renderNewBox(root) {
       el('div', { class: 'form-field' }, el('label', {}, 'Number *'), numberInput, errorEl),
       el('div', { class: 'form-field' }, el('label', {}, 'Description'), descInput),
     ),
+    el('div', { class: 'form-row' },
+      el('div', { class: 'form-field' }, el('label', {}, 'Tracking number'), tnInput),
+    ),
     el('div', { style: 'margin-top: 18px; display:flex; gap: 10px;' },
-      el('button', { class: 'btn btn-primary', onclick: () => createBox(numberInput, descInput, errorEl) }, 'Create box'),
+      el('button', { class: 'btn btn-primary', onclick: () => createBox(numberInput, descInput, tnInput, errorEl) }, 'Create box'),
       el('button', { class: 'btn btn-secondary', onclick: goBack }, 'Cancel'),
     ),
   ));
@@ -34,11 +38,14 @@ export function renderNewBox(root) {
   root.append(header, main);
 }
 
-async function createBox(numberInput, descInput, errorEl) {
+async function createBox(numberInput, descInput, tnInput, errorEl) {
   const number = Number(numberInput.value);
   if (!Number.isInteger(number) || number < 1) return setFieldError(errorEl, 'Box number must be a whole number of at least 1.');
   try {
-    const box = await api('/api/boxes', 'POST', { number, description: descInput.value.trim() });
+    const trackingNumber = tnInput.value.trim();
+    const body = { number, description: descInput.value.trim() };
+    if (trackingNumber !== '') body.trackingNumbers = [trackingNumber];
+    const box = await api('/api/boxes', 'POST', body);
     state.data.boxes.push(box);
     showToast('Box created');
     // Go straight to the new box's screen. History stays [home], so Back returns home.

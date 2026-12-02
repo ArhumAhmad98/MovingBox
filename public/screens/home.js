@@ -1,7 +1,7 @@
 import { state } from '../state.js';
 import { el } from '../dom.js';
 import { navigate } from '../navigation.js';
-import { boxTotal, fmtCad } from '../data.js';
+import { boxTotal, fmtCad, getTrackingNumbers } from '../data.js';
 import { renderSearchBar } from '../search-bar.js';
 import { setViewMode, renderViewToggle } from '../view-toggle.js';
 import { getSort, setSort, sortBy, renderSortControl } from '../sort.js';
@@ -42,6 +42,7 @@ export function renderHome(root) {
         ? renderSortControl({ options: BOX_SORT_OPTIONS, key: sort.key, dir: sort.dir, onChange: (key, dir) => setSort('home', key, dir) })
         : null,
       el('button', { class: 'btn btn-primary', onclick: () => navigate({ name: 'newBox' }) }, '+ New Box'),
+      el('button', { class: 'btn btn-primary', onclick: () => navigate({ name: 'newTracking' }) }, '+ Add Tracking Number'),
       renderMoveControls(),
       renderThemeToggle()),
   );
@@ -82,10 +83,20 @@ function renderBoxTile(box) {
 }
 
 function renderBoxRow(box) {
+  const trackingNumbers = getTrackingNumbers(box);
   return el('div', { class: 'box-row', onclick: () => navigate({ name: 'box', boxId: box.id }) },
     el('div', { class: 'row-number-badge' }, String(box.number)),
     el('div', { class: 'row-main' },
       el('div', { class: 'row-name' }, box.description || 'No description'),
+      // Tracking numbers are shown in list view only (not on tiles). Each is
+      // clickable and jumps to the tracking number's page.
+      trackingNumbers.length > 0
+        ? el('div', { class: 'row-meta tracking-numbers' },
+            trackingNumbers.map((n, i) => [
+              i > 0 ? ', ' : null,
+              el('button', { class: 'tracking-number-link', title: `View boxes tracked by ${n}`, onclick: () => navigate({ name: 'tracking', trackingNumber: n }) }, n),
+            ]).flat())
+        : null,
     ),
     el('div', { class: 'row-count' }, `${box.items.length} item${box.items.length === 1 ? '' : 's'}`),
     el('div', { class: 'row-total' }, fmtCad(boxTotal(box))),
