@@ -5,6 +5,7 @@ A local web app to track what's in each of your moving boxes.
 ## Features
 
 - **Boxes** — numbered (default = largest current number + 1), with an editable description
+- **Tracking numbers** — add a tracking number when creating a box or later from the box's page; the same number can be tracked by multiple boxes. In the home list view, each box shows its tracking numbers under the description (tile view does not show them)
 - **Items** — name, optional category (live-search dropdown of existing categories), quantity (with − / + buttons and typing), per-item value (CAD), auto-calculated total value, optional description and Amazon ASIN
 - **Categories** — group items under a category; the search bar lists matching boxes (by description), items, and categories in separate sections, and clicking a category opens a page showing all its items with their boxes (tiles or list view)
 - **Search results screen** — press Enter in the search bar to open a full screen of all matches, grouped into Boxes / Items / Categories sections; clicking a result navigates to its detail screen
@@ -49,6 +50,7 @@ Your data travels with the folder — nothing is stored in the browser.
       "id": "...",
       "number": 1,
       "description": "Kitchen",
+      "trackingNumbers": ["1Z999AA10123456784"],
       "items": [
         {
           "id": "...",
@@ -116,6 +118,8 @@ A plain `data.json` file is also accepted on import (extra fields like `id` and 
 | POST | `/api/boxes` | Create box |
 | PUT | `/api/boxes/:id` | Update box |
 | DELETE | `/api/boxes/:id` | Delete box + its items |
+| POST | `/api/boxes/:id/tracking-numbers` | Add tracking number to box (`number`) — 409 if already on the box |
+| DELETE | `/api/boxes/:id/tracking-numbers` | Remove tracking number from box (`number`) |
 | POST | `/api/boxes/:id/items` | Add item |
 | PUT | `/api/boxes/:id/items/:itemId` | Update item |
 | POST | `/api/boxes/:id/items/:itemId/move` | Move an item (or part of it) into another box (`toBoxId`, `quantity`, `combine`) |

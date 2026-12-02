@@ -34,6 +34,13 @@ function normalize(data) {
   for (const box of data.boxes) {
     if (!box || typeof box !== 'object') continue;
     if (!Array.isArray(box.items)) box.items = [];
+    // Tracking numbers are stored as a plain array of strings on each box
+    // (a number may appear in several boxes). Normalize legacy data that
+    // predates this feature.
+    if (!Array.isArray(box.trackingNumbers)) box.trackingNumbers = [];
+    box.trackingNumbers = box.trackingNumbers
+      .filter((t) => typeof t === 'string' && t.trim() !== '')
+      .map((t) => t.trim());
     for (const item of box.items) {
       if (!item || typeof item !== 'object') continue;
       item.quantity = Number(item.quantity) || 1;
@@ -87,6 +94,13 @@ function validateBox(body) {
   }
   const description = typeof body.description === 'string' ? body.description.trim() : '';
   return { errors, number, description };
+}
+
+// A tracking number is any non-empty string (free text, carrier-agnostic).
+// Returns the trimmed value, or null if invalid.
+function validateTrackingNumber(value) {
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  return value.trim();
 }
 
 function validateItem(body) {
@@ -237,6 +251,20 @@ function handleApi(req, res) {
         const v = validateBox(body);
         if (v.errors.length) return sendJson(res, 400, { error: v.errors.join(' ') });
 
+        // Optional tracking numbers on creation (array of strings).
+        let trackingNumbers = [];
+        if (Array.isArray(body.trackingNumbers)) {
+          for (const tn of body.trackingNumbers) {
+            const t = validateTrackingNumber(tn);
+            if (t === null) {
+              v.errors.push('Each tracking number must be a non-empty string.');
+              break;
+            }
+            if (!trackingNumbers.includes(t)) trackingNumbers.push(t);
+          }
+        }
+        if (v.errors.length) return sendJson(res, 400, { error: v.errors.join(' ') });
+
         // Default number: largest current number + 1 (or 1 if none).
         const numbers = data.boxes.map((b) => Number(b.number)).filter(Number.isInteger);
         const nextNumber = v.number ?? (numbers.length ? Math.max(...numbers) + 1 : 1);
@@ -246,6 +274,7 @@ function handleApi(req, res) {
           number: nextNumber,
           description: v.description,
           items: [],
+          trackingNumbers,
         };
         data.boxes.push(box);
         saveData(data);
@@ -276,6 +305,43 @@ function handleApi(req, res) {
         const idx = data.boxes.findIndex((b) => b.id === pathParts[2]);
         if (idx === -1) return sendJson(res, 404, { error: 'Box not found' });
         data.boxes.splice(idx, 1);
+        saveData(data);
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      // POST /api/boxes/:id/tracking-numbers
+      if (req.method === 'POST' && pathParts[0] === 'api' && pathParts[1] === 'boxes' && pathParts.length === 4 && pathParts[3] === 'tracking-numbers') {
+        const body = await readBody(req);
+        const data = loadData();
+        const box = data.boxes.find((b) => b.id === pathParts[2]);
+        if (!box) return sendJson(res, 404, { error: 'Box not found' });
+
+        const number = validateTrackingNumber(body.number);
+        if (number === null) return sendJson(res, 400, { error: 'Tracking number is required.' });
+        if (box.trackingNumbers.includes(number)) {
+          return sendJson(res, 409, { error: 'Tracking number already added to this box.' });
+        }
+
+        box.trackingNumbers.push(number);
+        saveData(data);
+        sendJson(res, 201, withTotals(box));
+        return;
+      }
+
+      // DELETE /api/boxes/:id/tracking-numbers
+      if (req.method === 'DELETE' && pathParts[0] === 'api' && pathParts[1] === 'boxes' && pathParts.length === 4 && pathParts[3] === 'tracking-numbers') {
+        const body = await readBody(req);
+        const data = loadData();
+        const box = data.boxes.find((b) => b.id === pathParts[2]);
+        if (!box) return sendJson(res, 404, { error: 'Box not found' });
+
+        const number = validateTrackingNumber(body.number);
+        if (number === null) return sendJson(res, 400, { error: 'Tracking number is required.' });
+        const idx = box.trackingNumbers.indexOf(number);
+        if (idx === -1) return sendJson(res, 404, { error: 'Tracking number not found' });
+
+        box.trackingNumbers.splice(idx, 1);
         saveData(data);
         sendJson(res, 200, { ok: true });
         return;

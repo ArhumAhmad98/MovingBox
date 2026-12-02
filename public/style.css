@@ -636,6 +636,38 @@ input[type="text"]:focus, input[type="number"]:focus {
   text-align: center;
 }
 
+/* ---------------- Tracking numbers (box screen) ---------------- */
+
+.tracking-section { margin-top: 24px; }
+.tracking-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.tracking-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.tracking-number {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tracking-empty { color: var(--text-muted); font-size: 13px; margin-top: 12px; }
+
+/* Tracking numbers in the home list view (list only, not tiles) */
+.row-meta.tracking-numbers {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ---------------- Item list (on box screen) ---------------- */
 
 .items-section { margin-top: 24px; }

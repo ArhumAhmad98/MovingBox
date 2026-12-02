@@ -1,7 +1,7 @@
 import { state } from '../state.js';
 import { el } from '../dom.js';
 import { navigate } from '../navigation.js';
-import { boxTotal, fmtCad } from '../data.js';
+import { boxTotal, fmtCad, getTrackingNumbers } from '../data.js';
 import { renderSearchBar } from '../search-bar.js';
 import { setViewMode, renderViewToggle } from '../view-toggle.js';
 import { getSort, setSort, sortBy, renderSortControl } from '../sort.js';
@@ -82,10 +82,15 @@ function renderBoxTile(box) {
 }
 
 function renderBoxRow(box) {
+  const trackingNumbers = getTrackingNumbers(box);
   return el('div', { class: 'box-row', onclick: () => navigate({ name: 'box', boxId: box.id }) },
     el('div', { class: 'row-number-badge' }, String(box.number)),
     el('div', { class: 'row-main' },
       el('div', { class: 'row-name' }, box.description || 'No description'),
+      // Tracking numbers are shown in list view only (not on tiles).
+      trackingNumbers.length > 0
+        ? el('div', { class: 'row-meta tracking-numbers', title: trackingNumbers.join(', ') }, trackingNumbers.join(', '))
+        : null,
     ),
     el('div', { class: 'row-count' }, `${box.items.length} item${box.items.length === 1 ? '' : 's'}`),
     el('div', { class: 'row-total' }, fmtCad(boxTotal(box))),
