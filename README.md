@@ -15,6 +15,7 @@ A local web app to track what's in each of your moving boxes.
 - **Delete** — boxes and items can be deleted (with confirmation)
 - **Dark mode** — toggle in the header; preference is saved with your data
 - **Save / load moves** — export all boxes and items to a JSON file, or import one back (merge or replace); handy for moving data between machines or app versions
+- **CSV export** — export all boxes and items to a CSV summary for the shipping company: one row per item, grouped by box, with each box's total item count and total value on a `TOTAL` row
 - **File-based storage** — everything lives in `data.json` next to this folder
 
 ## Requirements
@@ -108,6 +109,24 @@ This is useful for portability: copy a saved move file to another machine (or a 
 ```
 
 A plain `data.json` file is also accepted on import (extra fields like `id` and `settings` are ignored).
+
+## CSV export (shipping summary)
+
+The navbar has a 📄 button that exports every box and item to a CSV file (e.g. `movingbox-csv-2026-12-09_15-30-00.csv`). It's meant for the shipping company, which asks for a summary of the contents and value of each box:
+
+- One row per item, grouped by box in box-number order
+- The box description identifies each box (no box number column); boxes are separated by a blank line so you can see which box an item is in
+- A `TOTAL` row after each box's items shows the total number of individual items (an item with quantity 3 counts as 3) and the box's total value
+
+```csv
+Box Description,Item Name,Quantity,Per Item Value,Total Value,Item Description,Category,ASIN
+Kitchen,Mug,3,5.00,15.00,,Dishes,
+Kitchen,Pan,2,10.00,20.00,Stainless steel,Kitchenware,B0ABC
+Kitchen,TOTAL,5,,35.00,,,
+
+Bedroom,Dresser,1,150.00,150.00,,Furniture,
+Bedroom,TOTAL,1,,150.00,,,
+```
 
 ## API (for future extensions)
 

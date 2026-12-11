@@ -6,6 +6,7 @@ import { renderSearchBar } from '../search-bar.js';
 import { setViewMode, renderViewToggle } from '../view-toggle.js';
 import { getSort, setSort, sortBy, renderSortControl } from '../sort.js';
 import { renderMoveControls } from '../moves.js';
+import { renderCsvExportControl } from '../csv-export.js';
 import { renderThemeToggle } from '../theme.js';
 import { deleteBox } from '../actions.js';
 
@@ -44,6 +45,7 @@ export function renderHome(root) {
       el('button', { class: 'btn btn-primary', onclick: () => navigate({ name: 'newBox' }) }, '+ New Box'),
       el('button', { class: 'btn btn-primary', onclick: () => navigate({ name: 'newTracking' }) }, '+ Add Tracking Number'),
       renderMoveControls(),
+      renderCsvExportControl(),
       renderThemeToggle()),
   );
 

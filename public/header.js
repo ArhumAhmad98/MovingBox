@@ -3,6 +3,7 @@ import { el } from './dom.js';
 import { goToHome, goBack } from './navigation.js';
 import { renderSearchBar } from './search-bar.js';
 import { renderMoveControls } from './moves.js';
+import { renderCsvExportControl } from './csv-export.js';
 import { renderThemeToggle } from './theme.js';
 
 // ---------- Header ----------
@@ -22,6 +23,6 @@ export function renderHeader({ title, right }) {
       title ? el('span', { class: 'header-title' }, title) : null,
     ),
     el('div', { class: 'header-center' }, renderSearchBar()),
-    el('div', { class: 'header-right' }, ...rightNodes, renderMoveControls(), renderThemeToggle()),
+    el('div', { class: 'header-right' }, ...rightNodes, renderMoveControls(), renderCsvExportControl(), renderThemeToggle()),
   );
 }
